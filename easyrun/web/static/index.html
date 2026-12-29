@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>EasyRun</title>
+  <link rel="icon" href="/assets/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/assets/favicon-16.png" type="image/png" sizes="16x16">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/assets/site.webmanifest">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="EasyRun首页">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/assets/app-icon-128.png" alt="" width="37" height="37" draggable="false">
+        </span>
+        <span class="brand-copy"><strong>EasyRun</strong><small>RUN WORKBENCH</small></span>
+      </a>
+      <div class="top-actions">
+        <div class="status-pill" id="statusPill" data-tone="idle" role="status" aria-live="polite">
+          <span class="status-dot"></span><span id="statusText">正在连接</span>
+        </div>
+        <button class="top-settings-button" id="openSettings" type="button" aria-label="打开设置：账号与学校、设备指纹" title="账号、学校与设备指纹设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.98 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.62 15 1.7 1.7 0 0 0 3.08 14H3v-4h.08A1.7 1.7 0 0 0 4.64 8.98a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.62a1.7 1.7 0 0 0 1-1.54V3h4v.08A1.7 1.7 0 0 0 15.02 4.64a1.7 1.7 0 0 0 1.87-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.38 9c.24.6.8 1.02 1.46 1.03H21v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+          <span>设置</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <aside class="sidebar" aria-label="主导航">
+      <p class="side-caption">WORKSPACE</p>
+      <nav class="side-nav" aria-label="工作区页面">
+        <button type="button" class="side-item active" data-page="run" aria-current="page">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c4-9 8 3 12-6"/><path d="M14 5l5 5-4 1-2-3z"/></svg></span>
+          <span class="nav-label">跑步</span><span class="nav-badge">LIVE</span>
+        </button>
+        <button type="button" class="side-item" data-page="customroute">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/><circle cx="12" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+          <span class="nav-label">定制路线</span><span class="nav-badge neutral">路线</span>
+        </button>
+        <button type="button" class="side-item" data-page="history">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9m5 9V5m6 13v-7m5 7V3"/></svg></span><span class="nav-label">历史记录</span><span class="nav-badge neutral">复现</span>
+        </button>
+        <button type="button" class="side-item" data-page="accounts">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 19c.4-3 2.6-4.7 6-4.7s5.6 1.7 6 4.7M15 19c.2-2 1.5-3.3 3.8-3.3S22 17 22 19"/></svg></span><span class="nav-label">批量账号</span><span class="nav-badge neutral">批量</span>
+        </button>
+      </nav>
+
+      <div class="side-upcoming">
+        <p class="side-caption">LATER</p>
+        <nav class="side-nav" aria-label="后续规划">
+          <button type="button" class="side-item future-item" disabled title="定时刷后续开放">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.8 2M9.5 3h5"/></svg></span><span class="nav-label">定时刷</span><span class="nav-badge neutral">后续</span>
+          </button>
+          <button type="button" class="side-item future-item" disabled title="人脸核验后续开放">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M9 15c1.8 1.5 4.2 1.5 6 0"/></svg></span><span class="nav-label">人脸核验</span><span class="nav-badge neutral">后续</span>
+          </button>
+        </nav>
+        <p class="future-note">先打磨跑步、路线与历史；批量执行、定时刷和人脸核验后续逐步开放。</p>
+      </div>
+
+      <div class="side-foot">
+        <div class="side-foot-line"><span class="side-pulse"></span><strong>本地安全运行</strong></div>
+        <small>127.0.0.1 · 会话仅内存</small>
+        <span class="side-version">EASYRUN 0.2</span>
+      </div>
+    </aside>
+
+  <main class="page">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">RUN WORKSPACE · 今日概览</p>
+        <h1>跑步工作台</h1>
+        <p class="hero-sub">参数、路线与执行集中在一个页面；预览与执行使用同一份计划，结果以学校服务端为准。</p>
+      </div>
+      <div class="hero-summary">
+        <div class="task-chip" id="taskChip">
+          <span class="task-chip-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5h3l2.2-5 3.2 9 2.1-4h3.5"/></svg>
+          </span>
+          <span class="task-chip-copy"><small>当前任务</small><strong id="taskName">尚未同步</strong><em id="taskIdText">等待任务卡</em></span>
+        </div>
+        <div class="hero-stat hero-stat-blue">
+          <div class="hero-stat-head"><small>今日已跑</small><span class="hero-stat-dot"></span></div>
+          <strong><span id="heroTodayKm">--</span><em>km</em></strong>
+          <span class="hero-stat-note">学校任务卡统计</span>
+        </div>
+        <div class="hero-stat hero-stat-green">
+          <div class="hero-stat-head"><small>已完成合格</small><span class="hero-stat-dot"></span></div>
+          <strong><span id="heroQualified">--</span><em>次</em></strong>
+          <span class="hero-stat-note" id="heroTarget">目标 -- 次</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="check-banner" id="eligibilityBanner" data-state="passed" aria-live="polite" aria-labelledby="checkTitle">
+      <span class="check-orb" aria-hidden="true">
+        <svg class="orb-pass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.3 4.3L19 7"/></svg>
+        <svg class="orb-fail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 7v6.5"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <div class="check-copy">
+        <div class="check-title-line">
+          <p class="section-kicker">ELIGIBILITY CHECK</p>
+          <span class="check-standard-badge" id="checkStandardBadge">男生标准</span>
+        </div>
+        <h2 id="checkTitle">检查通过</h2>
+        <p class="check-summary" id="checkSummary">当前设置符合要求，可以开始跑步。</p>
+        <ul class="check-reasons" id="checkReasons" hidden></ul>
+        <p class="check-rule-line" id="checkRuleLine">至少 2 个打卡点 · 至少 2.0 公里 · 18.00 分钟内完成 · 配速 3.0–9.0 min/km</p>
+        <p class="check-task-line" id="checkTaskLine" hidden></p>
+      </div>
+      <div class="check-actions">
+        <span class="check-actions-label">达标标准</span>
+        <div class="gender-segment" id="genderSegmented" role="group" aria-label="达标标准">
+          <button type="button" data-gender="female">女生</button>
+          <button type="button" data-gender="male" class="active">男生</button>
+        </div>
+        <small>切换标准不会自动修改参数</small>
+      </div>
+    </section>
+
+    <div class="dashboard">
+      <section class="panel controls-panel" aria-labelledby="paramsTitle">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">PARAMETERS</p>
+            <h2 id="paramsTitle">跑步参数</h2>
+          </div>
+          <span class="sync-state" id="syncState" data-state="ready"><span></span><span id="syncText">已同步</span></span>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric-card metric-blue">
+            <div class="metric-top">
+              <span class="metric-label">距离</span>
+              <div class="metric-top-tools">
+                <button class="custom-toggle" id="distanceModeToggle" type="button" data-custom-toggle="custom_distance" aria-pressed="false">自定义</button>
+                <span class="metric-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 18c2.2-4.5 4.6-4.5 7 0s4.8 4.5 7 0"/><path d="M5 7c2.2-2.5 4.6-2.5 7 0s4.8 2.5 7 0"/></svg>
+                </span>
+              </div>
+            </div>
+            <div class="metric-value"><output id="distanceOutput">3.0</output><span>km</span></div>
+            <input class="range range-blue" type="range" id="distanceRange" min="1.5" max="10" step="0.1" value="3" aria-label="跑步距离">
+            <div class="custom-number-row" id="distanceCustomRow" hidden><span>精确输入</span><input id="distanceCustom" type="number" min="1.5" max="10" step="0.01" inputmode="decimal" aria-label="自定义距离（公里）" disabled><small>km</small></div>
+          </div>
+          <div class="metric-card metric-violet">
+            <div class="metric-top">
+              <span class="metric-label">时长</span>
+              <div class="metric-top-tools">
+                <button class="custom-toggle" id="durationModeToggle" type="button" data-custom-toggle="custom_duration" aria-pressed="false">自定义</button>
+                <span class="metric-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4.2l2.8 1.8M9.5 3h5"/></svg>
+                </span>
+              </div>
+            </div>
+            <div class="metric-value"><output id="durationOutput">840</output><span>秒</span><em id="durationClock">14:00</em></div>
+            <input class="range range-violet" type="range" id="durationRange" min="270" max="3600" step="10" value="840" aria-label="跑步时长（秒）">
+            <div class="custom-number-row" id="durationCustomRow" hidden><span>精确输入</span><input id="durationCustom" type="number" min="270" max="3600" step="1" inputmode="numeric" aria-label="自定义时长（秒）" disabled><small>秒</small></div>
+          </div>
+        </div>
+
+        <div class="pace-card">
+          <div class="pace-head">
+            <div>
+              <p class="metric-label">平均配速</p>
+              <div class="metric-value"><output id="paceOutput">4.67</output><span>min/km</span></div>
+            </div>
+            <div class="pace-tools">
+              <button class="custom-toggle" id="paceModeToggle" type="button" data-custom-toggle="custom_pace" aria-pressed="false">自定义</button>
+              <div class="pace-orbit" aria-hidden="true"><span></span></div>
+            </div>
+          </div>
+          <input class="range range-orange" type="range" id="paceRange" min="3.33" max="6.67" step="0.01" value="4.67" aria-label="平均配速">
+          <div class="custom-number-row" id="paceCustomRow" hidden><span>精确输入</span><input id="paceCustom" type="number" min="3.33" max="6.67" step="0.01" inputmode="decimal" aria-label="自定义平均配速（分钟/公里）" disabled><small>min/km</small></div>
+          <p class="field-hint" id="paceHint">拖动配速会反向调整时长；距离变化不会偷偷改变时长。</p>
+        </div>
+
+        <details class="more-panel" id="morePanel">
+          <summary>
+            <span>更多设置</span>
+            <span class="summary-note" id="summaryNote">环线 · 50 轨迹点 · 5 个任务打卡点</span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+          </summary>
+          <div class="more-body">
+            <div class="compact-control">
+              <div class="compact-head"><label for="pointsRange">轨迹点数</label><div class="compact-tools"><output id="pointsOutput">50</output><button class="custom-toggle small" id="pointsModeToggle" type="button" data-custom-toggle="custom_points" aria-pressed="false">自定义</button></div></div>
+              <input class="range range-blue range-small" type="range" id="pointsRange" min="20" max="500" step="10" value="50">
+              <div class="custom-number-row compact-custom-row" id="pointsCustomRow" hidden><span>精确输入</span><input id="pointsCustom" type="number" min="20" max="500" step="1" inputmode="numeric" aria-label="自定义轨迹点数" disabled><small>个</small></div>
+            </div>
+            <div class="compact-control">
+              <div class="compact-head"><label for="marksRange">任务打卡点数</label><output id="marksOutput">5</output></div>
+              <input class="range range-orange range-small" type="range" id="marksRange" min="2" max="5" step="1" value="5">
+              <p class="field-hint">路线需要经过多少个学校任务打卡点（至少 2 个）；不是 GPS 轨迹点数，也不是高德地图上自己点击的途经点。</p>
+            </div>
+            <div class="compact-control">
+              <div class="compact-head cadence-head">
+                <span class="compact-label">步频</span>
+                <div class="segmented cadence-mode-tabs" role="group" aria-label="步频模式">
+                  <button class="active" type="button" data-cadence-mode="variable" aria-pressed="true">自动变化</button>
+                  <button type="button" data-cadence-mode="constant" aria-pressed="false">固定步频</button>
+                </div>
+              </div>
+              <div class="cadence-auto-note" id="cadenceAutoBlock"><span class="cadence-auto-dot" aria-hidden="true"></span><small id="cadenceAutoText">自动变化：每轮在任务卡允许范围内自动选择基准并生成明显的步频起伏，无需手动填写。</small></div>
+              <div class="cadence-fixed-block" id="cadenceConstantBlock" hidden>
+                <div class="compact-head"><span class="cadence-fixed-label">固定步频</span><output><span id="cadenceOutput">170</span> spm</output></div>
+                <input class="range range-green range-small" type="range" id="cadenceRange" min="140" max="200" step="1" value="170" aria-label="固定步频">
+              </div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="route-managed">
+              <div class="route-managed-copy">
+                <span class="block-label">路线方案</span>
+                <strong id="routeManagedSummary">正在读取路线…</strong>
+                <small id="routeManagedNote">在「定制路线」里选择来源、形态与打卡点顺序</small>
+              </div>
+              <button class="soft-button small" id="goCustomRoute" type="button">定制路线</button>
+            </div>
+
+            <div class="switch-row">
+              <div><strong>轻微 GPS 抖动</strong><small>让轨迹点带有米级自然偏移</small></div>
+              <label class="switch"><input type="checkbox" id="driftSwitch" checked aria-label="轻微 GPS 抖动"><span></span></label>
+            </div>
+            <div class="switch-row">
+              <div><strong>快速模式</strong><small>只创建与提交记录，不上传分段轨迹</small></div>
+              <label class="switch"><input type="checkbox" id="quickSwitch" aria-label="快速模式"><span></span></label>
+            </div>
+          </div>
+        </details>
+
+        <div class="action-area">
+          <button class="primary-button" id="startButton" type="button">
+            <span class="button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z"/></svg>
+            </span>
+            <span id="startLabel">开始跑步</span>
+            <span class="button-loader" id="startLoader" aria-hidden="true"></span>
+          </button>
+          <p class="action-note" id="actionNote">预览与正式执行使用同一份计划</p>
+        </div>
+      </section>
+
+      <section class="panel route-panel" aria-labelledby="routeTitle">
+        <div class="route-heading">
+          <div>
+            <p class="section-kicker">YOUR PLAN</p>
+            <h2 id="routeTitle">路线预览</h2>
+            <p class="route-sub" id="routeSub">正在读取任务与参数…</p>
+          </div>
+          <button class="soft-button" id="refreshTask" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+            <span>同步任务卡</span>
+          </button>
+        </div>
+
+        <div class="map-window" id="mapWindow">
+          <div class="map-glow" aria-hidden="true"></div>
+          <svg class="route-svg" id="routeSvg" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="计划轨迹与打卡点预览"></svg>
+          <div class="map-badge" id="mapBadge"><span></span><span id="mapBadgeText">计划预览</span></div>
+          <div class="map-empty" id="mapEmpty">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 120 88" fill="none"><path d="M15 65c15-34 30 11 45-18s24 11 45-19" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 8"/><circle cx="15" cy="65" r="5" fill="currentColor"/><circle cx="105" cy="28" r="5" stroke="currentColor" stroke-width="2.5"/></svg>
+            </div>
+            <strong id="emptyTitle">正在准备路线</strong>
+            <span id="emptyCopy">读取任务打卡点后，会自动在参数旁生成预览。</span>
+          </div>
+          <div class="map-legend" id="mapLegend">
+            <span><i class="legend-dot legendary-start"></i>起点</span>
+            <span><i class="legend-dot legendary-mark"></i>必须经过的任务打卡点</span>
+            <span><i class="legend-line"></i>计划轨迹</span>
+          </div>
+          <div class="map-controls" aria-label="地图缩放">
+            <button type="button" id="mapZoomIn" aria-label="放大地图" title="放大">＋</button>
+            <button type="button" id="mapZoomOut" aria-label="缩小地图" title="缩小">－</button>
+            <button type="button" id="mapZoomReset" aria-label="重置地图" title="重置">⟲</button>
+          </div>
+        </div>
+
+        <div class="stats-strip" aria-label="当前计划摘要">
+          <div><small>距离</small><strong><span id="statDistance">--</span><em>km</em></strong></div>
+          <div><small>时长</small><strong><span id="statDuration">--</span><em>秒</em></strong></div>
+          <div><small>平均配速</small><strong><span id="statPace">--</span><em>min/km</em></strong></div>
+          <div><small>轨迹点</small><strong><span id="statPoints">--</span><em>个</em></strong></div>
+        </div>
+
+        <div class="progress-card" id="progressCard" data-state="idle">
+          <div class="progress-top">
+            <div class="stage-group">
+              <span class="progress-indicator" aria-hidden="true"></span>
+              <div><small id="progressEyebrow">TASK STATUS</small><strong id="progressTitle">等待开始</strong></div>
+            </div>
+            <span class="progress-count" id="progressCount">0 / 0</span>
+          </div>
+          <div class="progress-track"><span id="progressBar"></span></div>
+          <p class="progress-message" id="progressMessage">路线准备好后，点击左侧「开始跑步」。</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="log-backdrop" id="logBackdrop" hidden></div>
+    <section class="panel log-panel log-dock" id="logDock" aria-label="执行日志" data-open="false">
+      <button class="log-pill" id="logToggle" type="button" aria-expanded="false" aria-controls="logExpanded" aria-label="展开完整执行日志">
+        <span class="log-pill-dot" aria-hidden="true"></span>
+        <span class="log-pill-title">执行日志</span>
+        <span class="log-pill-tag" id="logPillTag">BOOT</span>
+        <span class="log-pill-message" id="logPillMessage" aria-live="polite">正在读取执行状态…</span>
+        <span class="log-pill-time" id="logPillTime">--:--:--</span>
+        <span class="log-pill-action"><span id="logPillActionText">展开</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></span>
+      </button>
+      <div class="log-expanded" id="logExpanded">
+        <div class="log-expanded-head">
+          <div><strong id="logTitle">完整执行日志</strong><small id="logExpandedMeta">0 条记录 · 实时</small></div>
+          <span class="live-label"><span></span>实时</span>
+        </div>
+        <div class="log-list" id="logList" role="log" aria-live="polite">
+          <div class="log-empty" id="logEmpty">开始同步后，执行步骤会显示在这里。</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span>本地运行 · 会话仅存内存 · 不上传账号到第三方</span>
+      <span>EASYRUN 0.2</span>
+    </footer>
+  </main>
+  </div>
+
+  <div class="sheet-backdrop" id="settingsBackdrop" hidden></div>
+  <aside class="settings-sheet" id="settingsSheet" aria-label="设置：账号与学校、设备指纹" aria-hidden="true">
+    <div class="sheet-head">
+      <div>
+        <p class="section-kicker">RIGHT-SIDE SETTINGS</p>
+        <h2>设置</h2>
+      </div>
+      <button class="icon-button" id="closeSettings" type="button" aria-label="关闭设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-scroll">
+      <section class="sheet-section">
+        <div class="sheet-section-head"><h3>账号与学校</h3><span class="mini-status" id="loginBadge">未登录</span></div>
+        <button class="school-selector" id="schoolSelector" type="button" aria-haspopup="dialog">
+          <span class="school-selector-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 11.5V17c3 2 7 2 10 0v-5.5M21 9v6"/></svg>
+          </span>
+          <span class="school-selector-copy">
+            <small>就读学校</small>
+            <strong id="selectedSchoolName">--</strong>
+            <em id="selectedSchoolMeta">ID --</em>
+          </span>
+          <span class="school-match" id="schoolMatchBadge" data-matched="false">目录未匹配</span>
+          <svg class="school-selector-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+        <p class="school-helper">从内置的 <strong>101 所</strong>学校目录直接点选，自动匹配学校编号和接口地址。</p>
+        <label class="field"><span>学号 / 账号</span><input id="usernameInput" type="text" autocomplete="username" placeholder="请输入账号"></label>
+        <label class="field"><span>密码</span><input id="passwordInput" type="password" autocomplete="current-password" placeholder="请输入密码"><small id="passwordHint">密码不回显，留空沿用已保存密码。</small></label>
+        <details class="manual-school" id="manualSchool">
+          <summary>手动设置学校（高级）<span>仅在目录中没有你的学校时使用</span></summary>
+          <div class="field-grid">
+            <label class="field"><span>学校 ID</span><input id="schoolIdInput" type="text" inputmode="numeric" placeholder="100"></label>
+            <label class="field"><span>学校名称</span><input id="schoolNameInput" type="text" placeholder="学校名称"></label>
+          </div>
+          <label class="field"><span>学校接口地址</span><input id="schoolUrlInput" type="url" placeholder="https://…/m-api/" autocomplete="off" spellcheck="false"></label>
+        </details>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <button class="primary-button compact-button" id="saveLoginButton" type="button"><span id="saveLoginLabel">保存并登录</span></button>
+      </section>
+
+      <div class="sheet-divider"></div>
+
+      <section class="sheet-section">
+        <div class="sheet-section-head"><h3>设备指纹</h3><span class="mini-status neutral" id="autoDeviceBadge">自动</span></div>
+        <div class="device-card">
+          <div class="device-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></div>
+          <div><strong id="deviceNameText">--</strong><small id="deviceIdText">--</small></div>
+          <button class="soft-button small" id="randomDeviceButton" type="button">随机更换</button>
+        </div>
+        <div class="switch-row sheet-switch">
+          <div><strong>每轮开始前自动更换设备</strong><small>同一轮内登录、分段与结束上传保持一致</small></div>
+          <label class="switch"><input type="checkbox" id="autoDeviceSwitch" aria-label="自动随机设备"><span></span></label>
+        </div>
+      </section>
+
+      <div class="sheet-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.2 7 10 4.1-1.8 7-5.4 7-10V6l-7-3Z"/><path d="m9.2 12.2 2 2 3.7-4"/></svg>
+        <p>账号密码和接口地址只保存在这台电脑的本地配置中；登录会话只放在内存，关闭程序即失效。请勿把配置文件发给别人。</p>
+      </div>
+    </div>
+  </aside>
+
+  <section class="workspace-page" id="historySheet" aria-label="历史记录" aria-hidden="true">
+    <div class="sheet-head">
+      <div><p class="section-kicker">HISTORY · REPLAY</p><h2>历史记录</h2><p class="page-subtitle">从学校服务端读取以前跑过的记录，选择一条查看原始轨迹并复现；本机执行记录与对比收在第二个页签。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="history" aria-label="关闭历史记录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="workspace-page-scroll">
+      <div class="history-tabs" role="tablist" aria-label="历史记录类型">
+        <button class="history-tab active" type="button" role="tab" aria-selected="true" data-history-tab="remote"><strong>学校历史</strong><small>读取以前的跑步 · 预览原轨迹 · 复现</small></button>
+        <button class="history-tab" type="button" role="tab" aria-selected="false" data-history-tab="local"><strong>本机执行记录</strong><small>统计 · 参数复用 · 两轮对比</small></button>
+      </div>
+
+      <div class="history-panel" id="historyRemotePanel" role="tabpanel">
+        <div class="history-toolbar remote-history-head">
+          <div><strong id="remoteHistoryCount">学校历史</strong><small id="remoteHistorySource">从当前学校账号读取以前跑过的记录</small></div>
+          <button class="soft-button" id="refreshRemoteHistory" type="button">读取学校历史</button>
+        </div>
+        <div class="remote-history-layout">
+          <div class="data-card remote-list-card">
+            <div class="sheet-section-head"><h3>以前跑过的记录</h3><span class="mini-status neutral" id="remoteHistoryBadge">未读取</span></div>
+            <div class="remote-list-state" id="remoteHistoryState">点击「读取学校历史」，从学校服务端获取历史跑步记录。</div>
+            <div class="remote-table-wrap" id="remoteHistoryTableWrap" hidden>
+              <table class="data-table remote-table"><thead><tr><th>结束时间</th><th>任务</th><th>里程 / 用时</th><th>结果</th><th></th></tr></thead><tbody id="remoteHistoryBody"></tbody></table>
+            </div>
+          </div>
+          <div class="data-card replay-preview">
+            <div class="sheet-section-head"><h3>原始轨迹预览</h3><span class="mini-status neutral" id="replayPointBadge">未选择</span></div>
+            <div class="remote-list-state" id="replayEmpty">先在左侧选择一条学校历史记录，再查看原始轨迹并复现。</div>
+            <div class="replay-status" id="replayStatus" hidden role="status" aria-live="polite"></div>
+            <div id="replayDetail" hidden>
+              <div class="replay-meta" id="replayMeta"></div>
+              <div class="map-window replay-map" id="replayMapWindow" data-state="empty">
+                <svg class="route-svg" id="replayMapSvg" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="历史记录原始轨迹"></svg>
+              </div>
+              <div class="replay-actions">
+                <button class="primary-button compact-button" id="startReplayButton" type="button" disabled>复现并上传这条记录</button>
+                <p class="field-hint">复现会按原记录的轨迹点、里程、时间和配速新建一条跑步记录并上传，不是只在地图上播放动画。</p>
+              </div>
+              <details class="replay-points-details">
+                <summary>查看原始轨迹点（<span id="replayPointsCount">0</span> 个）</summary>
+                <div class="replay-points-scroll"><table class="data-table replay-points-table"><thead><tr><th>#</th><th>坐标（经度, 纬度）</th><th>里程读数</th><th>时间读数</th><th>速度读数</th></tr></thead><tbody id="replayPointsBody"></tbody></table></div>
+                <p class="field-hint">表格展示学校返回的原始点字段；复现上传时不改写坐标、里程、用时与时间戳。</p>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="history-panel" id="historyLocalPanel" role="tabpanel" hidden>
+        <div class="history-stats" id="historyStats"></div>
+        <div class="history-toolbar"><div><strong id="historyCount">0 条记录</strong><small>本机执行记录：勾选两条可对比参数与结果</small></div><div><button class="soft-button" id="refreshHistory" type="button">刷新本机记录</button><button class="soft-button" id="compareHistory" type="button" disabled>对比所选</button></div></div>
+        <div class="data-card history-table-wrap"><table class="data-table"><thead><tr><th></th><th>时间</th><th>账号 / 任务</th><th>参数</th><th>结果</th><th>服务端文案</th><th></th></tr></thead><tbody id="historyBody"></tbody></table><div class="table-empty" id="historyEmpty">暂无本机执行记录，完成一轮跑步后会自动出现在这里。</div></div>
+        <div class="compare-card" id="compareResult" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="workspace-page" id="customRouteSheet" aria-label="定制路线" aria-hidden="true">
+    <div class="sheet-head">
+      <div><p class="section-kicker">ROUTE DESIGNER</p><h2>定制路线</h2><p class="page-subtitle">默认使用免费的本地规划，不需要 Key、不消耗额度；需要更贴近真实道路时，再切换到可选的「高德真实路网」。两种方式都在右侧地图点击添加途经点。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="customroute" aria-label="关闭定制路线"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="workspace-page-scroll">
+      <div class="custom-route-layout">
+        <div class="data-card custom-route-form">
+          <div class="sheet-section-head"><h3>路线规划方式</h3><span class="mini-status neutral" id="customRouteAppliedBadge">等待选点</span></div>
+
+          <div class="custom-source-switch" id="customRouteSource" role="group" aria-label="路线规划方式">
+            <button type="button" class="active" data-custom-source="local">
+              <span class="custom-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z"/><path d="M9 4v14M15 6v14"/></svg></span>
+              <span class="custom-source-copy"><strong>免费本地规划</strong><small>零费用 · 不联网 · 本地计算几何路线</small></span>
+              <span class="custom-source-tag">默认</span>
+            </button>
+            <button type="button" data-custom-source="amap">
+              <span class="custom-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.3 7-11a7 7 0 1 0-14 0c0 5.7 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+              <span class="custom-source-copy"><strong>高德真实路网</strong><small>可选 · 贴近真实道路 · 消耗高德接口额度</small></span>
+              <span class="custom-source-tag">消耗额度</span>
+            </button>
+          </div>
+
+          <div class="custom-local-block" id="customLocalBlock">
+            <div><strong>免费本地规划</strong><small>不需要高德 Key，也不会调用任何高德接口。右侧是内置坐标示意图，直接点击添加途经点；后端在本机按点击顺序连接途经点和任务必选点。轨迹为本地几何路线，不保证贴合真实道路。</small></div>
+          </div>
+
+          <div class="custom-amap-credentials" id="customAmapCredentials" hidden>
+            <div class="sheet-section-head"><h3>高德路线凭据</h3><span class="mini-status neutral" id="amapKeyBadge">未配置</span></div>
+            <p class="field-hint" style="margin:0 0 4px">仅在「高德真实路网」模式使用。在这里填写并保存高德 <strong>Web 服务 Key</strong>；保存成功后右侧会加载高德地图。Key 与安全密钥只保存在本机，不回显、不写入日志。「Web端（JS API）」、Android、iOS 的 Key 不能用于后端地图与步行路线。</p>
+            <label class="field"><span>高德 Web 服务 Key</span><input id="amapKeyInput" type="password" placeholder="留空表示保持当前 Key" autocomplete="off" spellcheck="false"><small id="amapKeyHint">未配置时右侧地图不会加载。</small></label>
+            <label class="field"><span>高德安全密钥（数字签名）</span><input id="amapSecretInput" type="password" placeholder="留空表示保持当前安全密钥" autocomplete="off" spellcheck="false"><small id="amapSecretHint">对应这个「Web服务」Key：如果开启了「数字签名」，必须同时填写它的安全密钥；仅 Key 会报签名缺失或无效。安全密钥不能解决 Key 平台不匹配。</small></label>
+            <div class="custom-credential-actions">
+              <button class="soft-button" id="saveAmapButton" type="button">保存高德凭据</button>
+              <button class="soft-button" id="clearAmapButton" type="button">清除高德凭据</button>
+            </div>
+          </div>
+
+          <div class="custom-points-head">
+            <div><span class="block-label">地图途经点</span><small id="customPointHint">直接点击右侧地图添加，按点击顺序连接并自动闭合。</small></div>
+            <strong id="customPointCount">0 个点</strong>
+          </div>
+          <div class="custom-waypoint-list" id="customWaypointList"></div>
+          <div class="custom-waypoint-tools">
+            <button class="soft-button small" id="customUndoPoint" type="button">撤销最后一点</button>
+            <button class="soft-button small" id="customClearPoints" type="button">清空途经点</button>
+          </div>
+
+          <div class="custom-route-actions">
+            <button class="primary-button compact-button" id="saveCustomRoute" type="button">生成并应用本地路线</button>
+            <button class="soft-button" id="resetCustomRoute" type="button" title="清空自定义途经点并切回系统默认自动路线">恢复默认路线</button>
+          </div>
+          <p class="form-error" id="customRouteError" role="alert" hidden></p>
+          <p class="field-hint">橙色是任务卡要求的打卡点，会自动接入路线并保证踩点；蓝色编号是你点击的自定义途经点。右侧未应用的修改不会改变跑步页已生效的计划。</p>
+        </div>
+
+        <div class="data-card custom-route-preview">
+          <div class="sheet-section-head"><h3 id="customMapTitle">本地坐标地图选点</h3><span class="mini-status neutral" id="customPlanBadge">等待加载</span></div>
+          <div class="map-window custom-preview-map" id="customPreviewMap" data-state="empty">
+            <img id="customAmapImage" class="custom-amap-image" alt="高德地图" draggable="false" hidden>
+            <svg class="route-svg custom-route-overlay" id="customRouteSvg" viewBox="0 0 800 600" preserveAspectRatio="none" role="img" aria-label="路线选点与路线预览"></svg>
+            <div class="map-empty" id="customPreviewEmpty"><strong>等待加载高德地图</strong><span>填写并保存高德 Web 服务 Key 后，这里会显示地图并可以点击添加点。</span></div>
+            <div class="custom-map-legend" id="customMapLegend"><span><i class="legend-dot custom-legend-task"></i>任务必踩点</span><span><i class="legend-dot custom-legend-way"></i>自定义途经点</span><span><i class="legend-line"></i><span id="customLegendRouteText">本地规划路线</span></span></div>
+          </div>
+          <div class="custom-preview-summary" id="customPreviewSummary"></div>
+          <div class="custom-preview-foot">
+            <p class="field-hint" id="customMapFootHint">点击地图空白处添加一个途经点；数量不限，可随时移除或撤销。免费本地规划无需任何 Key，不消耗外部接口额度。</p>
+            <button class="soft-button" id="goRunFromCustom" type="button">去跑步页</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="workspace-page" id="scheduleSheet" aria-label="定时任务" aria-hidden="true">
+    <div class="sheet-head">
+      <div><p class="section-kicker">AUTOMATION</p><h2>定时任务</h2><p class="page-subtitle">程序运行期间按设定星期与时间自动执行一次；结果完全以服务端返回为准。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="schedule" aria-label="关闭定时任务"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="workspace-page-scroll">
+      <div class="two-col-pages">
+        <div class="data-card form-card">
+          <div class="sheet-section-head"><h3>执行计划</h3><span class="mini-status neutral" id="scheduleEnabledBadge">未启用</span></div>
+          <div class="switch-row"><div><strong>启用定时任务</strong><small>程序需保持运行；同一分钟只触发一次</small></div><label class="switch"><input type="checkbox" id="scheduleEnabled" aria-label="启用定时任务"><span></span></label></div>
+          <label class="field"><span>执行时间</span><input id="scheduleTime" type="time"></label>
+          <div class="field"><span>生效星期</span><div class="weekday-picker" id="scheduleDays"><button type="button" data-day="1">一</button><button type="button" data-day="2">二</button><button type="button" data-day="3">三</button><button type="button" data-day="4">四</button><button type="button" data-day="5">五</button><button type="button" data-day="6">六</button><button type="button" data-day="7">日</button></div></div>
+          <div class="switch-row"><div><strong>当天已经合格则跳过</strong><small>根据本机已保存的合格记录判断</small></div><label class="switch"><input type="checkbox" id="scheduleSkipQualified" aria-label="当天合格则跳过"><span></span></label></div>
+          <button class="primary-button compact-button" id="saveSchedule" type="button">保存定时设置</button>
+        </div>
+        <div class="data-card status-card" id="scheduleStatus"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="workspace-page" id="accountsSheet" aria-label="批量账号" aria-hidden="true">
+    <div class="sheet-head">
+      <div><p class="section-kicker">BATCH ACCOUNTS · LATER</p><h2>批量账号</h2><p class="page-subtitle">这里只维护其他人的账号名单，当前版本暂不开放批量执行。当前登录的主账号请留在右上角设置，不能重复加入批量。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="accounts" aria-label="关闭批量账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="workspace-page-scroll">
+      <div class="two-col-pages accounts-layout">
+        <div class="data-card form-card">
+          <div class="sheet-section-head"><h3>添加其他人的账号</h3><span class="mini-status neutral" id="accountCountText">0 个</span></div>
+          <label class="field"><span>学号 / 账号</span><input id="accountUsername" type="text" placeholder="其他人的学号；自己的号请用右上角设置登录" autocomplete="off"></label>
+          <label class="field"><span>密码</span><input id="accountPassword" type="password" placeholder="账号密码" autocomplete="off"></label>
+          <label class="field"><span>学校</span><select id="accountSchool" class="select-input"></select></label>
+          <button class="primary-button compact-button" id="addAccountButton" type="button">加入批量名单</button>
+        </div>
+        <div class="data-card">
+          <div class="sheet-section-head"><h3>执行队列</h3><span class="mini-status neutral">后续开放</span><select id="batchGender" class="select-input small-select"><option value="male">男生标准</option><option value="female">女生标准</option></select></div>
+          <div class="batch-grid"><div><small>账号数量</small><strong id="batchTotal">0</strong></div><div><small>已完成</small><strong id="batchCompleted">0</strong></div><div><small>当前执行</small><strong id="batchCurrent">--</strong></div></div>
+          <button class="primary-button compact-button" id="startBatchButton" type="button" disabled>批量执行 · 后续开放</button>
+          <p class="field-hint">当前版本先搭好名单与账号隔离框架，批量执行后续逐步开放。自己的账号只作为主账号登录，不能加入其他人的批量名单。</p>
+          <div class="batch-results" id="batchResults"><p class="field-hint">批量执行后续开放，当前只保存名单。</p></div>
+        </div>
+      </div>
+      <div class="data-card accounts-table-wrap"><table class="data-table"><thead><tr><th>账号</th><th>学校</th><th>学校 ID</th><th>密码 / 状态</th><th></th></tr></thead><tbody id="accountsBody"></tbody></table><div class="table-empty" id="accountsEmpty">还没有其他人的批量账号，在上方表单添加一个。</div></div>
+    </div>
+  </section>
+
+  <div class="school-picker-backdrop" id="schoolPickerBackdrop" hidden></div>
+  <section class="school-picker" id="schoolPicker" role="dialog" aria-modal="true" aria-labelledby="schoolPickerTitle" aria-hidden="true">
+    <div class="school-picker-head">
+      <div>
+        <p class="section-kicker">SCHOOL DIRECTORY</p>
+        <h2 id="schoolPickerTitle">选择你的学校</h2>
+        <p class="school-picker-sub" id="schoolPickerSub">内置 101 所学校 · 点击即可自动匹配编号与接口地址</p>
+      </div>
+      <button class="icon-button" id="closeSchoolPicker" type="button" aria-label="关闭学校选择">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="school-search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="schoolSearch" type="search" placeholder="搜索学校名称或学校 ID" autocomplete="off" spellcheck="false" aria-label="搜索学校">
+      <span class="school-search-count" id="schoolCount">101 所</span>
+    </div>
+    <div class="school-list" id="schoolList" role="listbox" aria-label="学校列表">
+      <div class="school-list-empty">正在加载学校目录…</div>
+    </div>
+    <div class="school-picker-foot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></svg>
+      <span>标记「内网」的学校只能在校园网或对应 VPN 中访问。切换学校后需要重新登录。</span>
+    </div>
+  </section>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="/assets/app.js"></script>
+</body>
+</html>

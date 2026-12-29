@@ -1,0 +1,612 @@
+{
+  "source": "legacy-apk-school-catalog",
+  "count": 101,
+  "schools": [
+    {
+      "id": "100",
+      "name": "合肥工业大学",
+      "url": "http://210.45.246.53:8088/m-api/",
+      "apiUrl": "http://210.45.246.53:8088/m-api/"
+    },
+    {
+      "id": "101",
+      "name": "芜湖职业技术大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "105",
+      "name": "淮南师范学院",
+      "url": "http://192.168.5.95:8080/",
+      "apiUrl": "http://192.168.5.95:8080/m-api/"
+    },
+    {
+      "id": "106",
+      "name": "滁州学院",
+      "url": "https://tiyu.chzu.edu.cn:8010/m-api/",
+      "apiUrl": "https://tiyu.chzu.edu.cn:8010/m-api/"
+    },
+    {
+      "id": "108",
+      "name": "安徽涉外经济职业学院",
+      "url": "http://1.13.251.61:8088/",
+      "apiUrl": "http://1.13.251.61:8088/m-api/"
+    },
+    {
+      "id": "110",
+      "name": "安徽农业大学",
+      "url": "http://192.168.5.48:8080/",
+      "apiUrl": "http://192.168.5.48:8080/m-api/"
+    },
+    {
+      "id": "112",
+      "name": "合肥大学",
+      "url": "http://210.45.88.131:9008/m-api/",
+      "apiUrl": "http://210.45.88.131:9008/m-api/"
+    },
+    {
+      "id": "113",
+      "name": "安徽新华学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "116",
+      "name": "安徽应用技术职业大学",
+      "url": "https://yyd.ahcme.edu.cn/",
+      "apiUrl": "https://yyd.ahcme.edu.cn/m-api/"
+    },
+    {
+      "id": "117",
+      "name": "辽宁科技学院",
+      "url": "http://172.16.10.190:8080/m-api/",
+      "apiUrl": "http://172.16.10.190:8080/m-api/"
+    },
+    {
+      "id": "120",
+      "name": "安徽城市管理职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "122",
+      "name": "合肥职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "123",
+      "name": "安徽工业职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "125",
+      "name": "安徽三联学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "127",
+      "name": "安徽师范大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "128",
+      "name": "合肥经济学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "130",
+      "name": "安徽艺术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "131",
+      "name": "安徽工商职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "132",
+      "name": "合肥信息技术职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "133",
+      "name": "安徽医科大学临床医学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "134",
+      "name": "淮南职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "135",
+      "name": "安徽审计职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "136",
+      "name": "合肥幼儿师范高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "137",
+      "name": "阜阳师范大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "138",
+      "name": "阜阳幼儿师范高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "140",
+      "name": "安徽建筑大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "141",
+      "name": "安徽云知大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "142",
+      "name": "宿州学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "145",
+      "name": "安徽工程技术学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "146",
+      "name": "合肥财经职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "148",
+      "name": "徽商职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "149",
+      "name": "合肥通用职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "156",
+      "name": "安徽新闻出版职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "157",
+      "name": "安徽交通职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "158",
+      "name": "蚌埠学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "159",
+      "name": "安徽电气工程职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "161",
+      "name": "河南医学高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "162",
+      "name": "河南科技学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "163",
+      "name": "焦作大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "164",
+      "name": "安徽国防科技职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "165",
+      "name": "黄淮学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "166",
+      "name": "宣城职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "167",
+      "name": "河南工学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "168",
+      "name": "池州学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "169",
+      "name": "合肥城市学院",
+      "url": "http://60.174.215.2:8000/m-api/",
+      "apiUrl": "http://60.174.215.2:8000/m-api/"
+    },
+    {
+      "id": "170",
+      "name": "三明学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "171",
+      "name": "焦作工贸职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "172",
+      "name": "黄河交通学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "173",
+      "name": "安徽理工大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "174",
+      "name": "合肥滨湖职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "175",
+      "name": "安徽林业职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "176",
+      "name": "安徽中医药大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "177",
+      "name": "安徽工业经济职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "178",
+      "name": "合肥经济技术职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "179",
+      "name": "河南工业和信息化职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "180",
+      "name": "芜湖职业技术学院白马校区",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "181",
+      "name": "万博科技职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "185",
+      "name": "阜阳职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "186",
+      "name": "安徽国际商务职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "188",
+      "name": "阜阳理工学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "189",
+      "name": "皖江工学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "190",
+      "name": "亳州学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "191",
+      "name": "亳州职业技术学院",
+      "url": "http://218.22.250.221:8000/",
+      "apiUrl": "http://218.22.250.221:8000/m-api/"
+    },
+    {
+      "id": "193",
+      "name": "安徽中澳科技职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "194",
+      "name": "安徽外国语学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "195",
+      "name": "安徽邮电职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "196",
+      "name": "安徽工贸职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "197",
+      "name": "洛阳理工学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "198",
+      "name": "蚌埠医科大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "199",
+      "name": "宿州航空职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "200",
+      "name": "郑州澍青医学高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "201",
+      "name": "宿州职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "202",
+      "name": "河南师范大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "203",
+      "name": "铜陵职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "205",
+      "name": "河南科技职业大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "206",
+      "name": "安徽锦瑞科技大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "207",
+      "name": "南阳科技职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "209",
+      "name": "安徽文达信息工程学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "210",
+      "name": "郑州升达经贸管理学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "211",
+      "name": "辽河石油职业技术学院",
+      "url": "http://39.152.115.32:8088/",
+      "apiUrl": "http://39.152.115.32:8088/m-api/"
+    },
+    {
+      "id": "212",
+      "name": "中国农业大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "213",
+      "name": "安徽广播影视职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "214",
+      "name": "马鞍山师范高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "215",
+      "name": "安徽大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "216",
+      "name": "湖州健康职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "217",
+      "name": "皖西经济技术学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "218",
+      "name": "南阳医学高等专科学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "219",
+      "name": "新乡学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "220",
+      "name": "安徽工业大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "221",
+      "name": "周口文理职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "222",
+      "name": "郑州工程技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "223",
+      "name": "安徽电子信息职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "226",
+      "name": "石河子大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "228",
+      "name": "安徽体育运动职业技术学院",
+      "url": "http://60.173.254.108:2444/",
+      "apiUrl": "http://60.173.254.108:2444/m-api/"
+    },
+    {
+      "id": "229",
+      "name": "宿州学院（教职工）",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "230",
+      "name": "安徽汽车职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "231",
+      "name": "安徽省第一轻工业学校",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "232",
+      "name": "临沂大学",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "233",
+      "name": "池州职业技术学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    },
+    {
+      "id": "234",
+      "name": "郑州工商学院",
+      "url": "http://47.99.163.239:8080/",
+      "apiUrl": "http://47.99.163.239:8080/m-api/"
+    },
+    {
+      "id": "235",
+      "name": "皖北卫生职业学院",
+      "url": "https://sports.aiyyd.com:8000/",
+      "apiUrl": "https://sports.aiyyd.com:8000/m-api/"
+    }
+  ]
+}
