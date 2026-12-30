@@ -1393,6 +1393,22 @@ body { background: var(--bg); color: var(--ink); }
 .custom-local-block > div { display: flex; flex-direction: column; gap: 4px; }
 .custom-local-block strong { color: #166b4c; font-size: 13px; font-weight: 680; }
 .custom-local-block small { color: #587287; font-size: 10.5px; line-height: 1.68; }
+.custom-task-policy {
+  align-items: flex-start; margin-top: 12px; padding: 12px 13px;
+  border: 1px solid #d9e5f2; border-radius: 16px; background: #f7f9fd;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.custom-task-policy > div { flex: 1; min-width: 0; }
+.custom-task-policy strong { color: #263c59; font-size: 12.5px; font-weight: 680; }
+.custom-task-policy small { margin-top: 3px; color: #6f819a; font-size: 10.5px; line-height: 1.62; }
+.custom-task-policy .switch { margin-top: 2px; }
+.custom-task-policy.enabled { border-color: #b9d9f8; background: #f1f8ff; }
+.custom-policy-note {
+  display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding: 10px 12px;
+  border: 1px solid #f4e5cf; border-radius: 14px; background: #fff8ec; color: #7a5a26;
+}
+.custom-policy-note strong { font-size: 12px; font-weight: 660; color: #9a6411; }
+.custom-policy-note span { font-size: 10.5px; line-height: 1.62; color: #7a623e; }
 .map-window.custom-preview-map[data-source="local"] {
   background:
     radial-gradient(ellipse at 18% 22%, rgba(52, 199, 89, 0.16), transparent 37%),
@@ -1444,3 +1460,83 @@ body { background: var(--bg); color: var(--ink); }
 .cadence-fixed-block { margin-top: 6px; }
 .cadence-fixed-block .compact-head { margin-top: 1px; margin-bottom: 0; }
 .cadence-fixed-label { font-size: 11.5px; color: var(--ink-3); }
+
+/* ── Tablet / touch layout: keep every panel inside the viewport ──
+   The base desktop layout has fixed sidebar + minimum panel widths. Between
+   roughly 900px and 1280px CSS width that combination clips the route panel
+   (or forces a tiny scrolling canvas). Turn the sidebar into the same clear,
+   labelled horizontal tabs used on phones, let the page scroll naturally,
+   and keep the floating log pill centred on the real viewport. */
+.map-window { min-width: 0; max-width: 100%; }
+.dashboard > *, .custom-route-layout > *, .remote-history-layout > *, .two-col-pages > * { min-width: 0; }
+.metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.toast-stack { bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px)); }
+
+@media (max-width: 1180px) {
+  :root { --page-gutter: clamp(14px, 2.4vw, 24px); }
+  html { overflow-x: hidden; }
+  body { overflow-x: hidden; overflow-y: auto; }
+  .topbar-inner { padding-left: var(--page-gutter); padding-right: var(--page-gutter); }
+  .app-body { display: block; height: auto; min-height: 0; overflow: visible; }
+  .sidebar {
+    position: sticky; top: var(--topbar-height); z-index: 28; width: 100%; height: 56px;
+    min-height: 56px; flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden;
+    padding: 8px var(--page-gutter); border-right: 0; border-bottom: 1px solid var(--line);
+  }
+  .side-caption, .side-item .nav-badge, .side-upcoming, .side-foot, .future-note { display: none; }
+  .side-nav { display: flex; flex-direction: row; flex: 0 0 auto; gap: 6px; width: auto; }
+  .side-item {
+    width: auto; height: 40px; flex: 0 0 auto; justify-content: flex-start;
+    gap: 8px; padding: 0 14px 0 7px;
+  }
+  .side-item .nav-label { display: inline; flex: 0 0 auto; font-size: 13px; }
+  .nav-icon { width: 30px; height: 30px; flex-basis: 30px; border-radius: 9px; }
+  .nav-icon svg { width: 17px; height: 17px; }
+  .page {
+    width: 100%; height: auto; min-height: calc(100vh - var(--topbar-height) - 56px);
+    padding: 22px var(--page-gutter) calc(var(--dock-height) + 28px); overflow: visible;
+  }
+  .controls-panel, .route-panel { min-width: 0; }
+  /* Overlays sit below topbar + tab strip, keeping navigation visible and tappable. */
+  .settings-sheet, .workspace-page {
+    top: calc(var(--topbar-height) + 56px); left: 0; right: 0; bottom: 0;
+    width: auto; max-width: none; border-left: 0; border-right: 0; box-shadow: none;
+  }
+  .log-panel.log-dock {
+    left: 50%; right: auto; bottom: max(14px, env(safe-area-inset-bottom));
+    width: min(720px, calc(100vw - 2 * var(--page-gutter))); transform: translateX(-50%);
+  }
+  .log-panel.log-dock.open {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(900px, calc(100vw - 2 * var(--page-gutter)));
+  }
+}
+
+@media (max-width: 980px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+
+@media (max-width: 760px) {
+  .topbar-inner { padding-left: 17px; padding-right: 17px; }
+  .sidebar { padding-left: 12px; padding-right: 12px; }
+  .page { padding: 18px 14px calc(var(--dock-height) + 28px); }
+}
+
+@media (max-width: 540px) {
+  /* Phones: task card on its own row, two summary cards share the next row evenly. */
+  .hero-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hero-summary .task-chip {
+    grid-column: 1 / -1; flex: none; width: 100%; min-width: 0; max-width: none;
+  }
+  .hero-summary .hero-stat { width: 100%; min-width: 0; padding: 12px 13px 11px; }
+}
+
+@media (max-width: 480px) {
+  /* Compact tabs keep all four primary destinations visible on standard phones. */
+  .sidebar { padding-left: 10px; padding-right: 10px; }
+  .side-nav { gap: 3px; }
+  .side-item { gap: 4px; padding: 0 7px 0 5px; }
+  .nav-icon { width: 24px; height: 24px; flex-basis: 24px; border-radius: 8px; }
+  .nav-icon svg { width: 15px; height: 15px; }
+  .side-item .nav-label { font-size: 12px; }
+}

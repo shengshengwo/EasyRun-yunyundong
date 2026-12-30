@@ -246,13 +246,15 @@ class RunManager:
     def _build_plan_for(self, config, task, device, custom: tuple[int, ...] | None):
         waypoints = list(config.custom_route_points)
         if config.route_source in {"local", "amap"} and waypoints:
-            required = select_required_indices(len(task.checkpoints), config.run.marks)
+            include_checkpoints = bool(config.custom_route_include_checkpoints)
             ordered = list(waypoints)
-            for index in required:
-                checkpoint = task.checkpoints[index]
-                if min(haversine_m(checkpoint, point) for point in waypoints) > 8.0:
-                    if all(haversine_m(checkpoint, point) > 0.5 for point in ordered):
-                        ordered.append(checkpoint)
+            if include_checkpoints:
+                required = select_required_indices(len(task.checkpoints), config.run.marks)
+                for index in required:
+                    checkpoint = task.checkpoints[index]
+                    if min(haversine_m(checkpoint, point) for point in waypoints) > 8.0:
+                        if all(haversine_m(checkpoint, point) > 0.5 for point in ordered):
+                            ordered.append(checkpoint)
             if config.route_source == "local":
                 cycle: list[tuple[float, float]] = []
                 for point in ordered:
@@ -263,14 +265,20 @@ class RunManager:
                                     code="route_invalid", status=422)
                 if haversine_m(cycle[-1], cycle[0]) > 0.5:
                     cycle.append(cycle[0])
-                plan = build_plan_cycle(config.run, task, device, cycle)
-                note = f"本地免费选点 · {len(waypoints)} 个自定义点"
+                plan = build_plan_cycle(config.run, task, device, cycle,
+                                        enforce_checkpoints=include_checkpoints)
+                note = (f"本地免费选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐"
+                        if include_checkpoints else
+                        f"本地纯自定义 · {len(waypoints)} 个自定义点 · 仅按手选点闭合")
             else:
                 if self.amap is None:
                     raise PlanError("高德路线服务未初始化", code="amap_failed", status=502)
                 cycle = self.amap.walking_cycle(ordered)
-                plan = build_plan_amap(config.run, task, device, cycle)
-                note = f"高德地图选点 · {len(waypoints)} 个自定义点"
+                plan = build_plan_amap(config.run, task, device, cycle,
+                                       enforce_checkpoints=include_checkpoints)
+                note = (f"高德地图选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐"
+                        if include_checkpoints else
+                        f"高德纯自定义 · {len(waypoints)} 个自定义点 · 仅按手选点闭合")
         elif config.route_source == "amap":
             if self.amap is None:
                 raise PlanError("高德路线服务未初始化", code="amap_failed", status=502)
@@ -310,13 +318,19 @@ class RunManager:
                 raise
 
     def apply_amap_waypoints(self, waypoints: Any) -> RunPlan:
-        return self.apply_waypoints(waypoints, source="amap")
+        return self.apply_waypoints(waypoints, source="amap", include_task_checkpoints=False)
 
-    def apply_waypoints(self, waypoints: Any, *, source: str = "amap") -> RunPlan:
-        """保存地图点选的途经点（本地免费或高德），生成含任务必踩点的计划；失败回滚。"""
+    def apply_waypoints(self, waypoints: Any, *, source: str = "amap",
+                        include_task_checkpoints: bool = False) -> RunPlan:
+        """保存地图途经点并生成计划。
+
+        默认只按手选途经点闭合（纯自定义）；显式开启自动补齐时才接入任务打卡点。
+        生成失败时完整回滚到原配置与原计划。
+        """
         with self._operation_lock:
             previous = self.store.config
-            candidate = previous.with_waypoints(waypoints, source=source)
+            candidate = previous.with_waypoints(
+                waypoints, source=source, include_checkpoints=include_task_checkpoints)
             self.store.replace(candidate)
             self.invalidate_plan()
             try:
@@ -575,6 +589,8 @@ class RunManager:
             stage = "finish"
             self._job_update(stage="finish", message="正在提交跑步结果")
             marked = set(plan.required_checkpoints)
+            if plan.checkpoint_policy == "free":
+                self._log("[ROUTE] 纯自定义路线：未强制经过任务打卡点，本次不将任务点标记为已打卡")
             manage_list = [
                 {"point": f"{lon},{lat}", "marked": "Y" if index in marked else "N",
                  "index": str(index) if index in marked else ""}
@@ -586,7 +602,7 @@ class RunManager:
                 "recodePace": f"{plan.pace:.2f}", "deviceName": plan.device.name,
                 "sysEdition": "26.6", "appEdition": "3.6.6",
                 "raIsStartPoint": "Y", "raIsEndPoint": "Y",
-                "raRunArea": plan.task.run_area, "recodeDislikes": str(plan.settings.marks),
+                "raRunArea": plan.task.run_area, "recodeDislikes": str(len(marked)),
                 "raId": str(plan.task.id), "raType": plan.task.run_type,
                 "id": record_id, "duration": str(plan.settings.duration_s),
                 "recordStartTime": record_start, "manageList": manage_list, "remake": "1",

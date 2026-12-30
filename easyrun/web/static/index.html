@@ -71,7 +71,7 @@
       <div class="side-foot">
         <div class="side-foot-line"><span class="side-pulse"></span><strong>本地安全运行</strong></div>
         <small>127.0.0.1 · 会话仅内存</small>
-        <span class="side-version">EASYRUN 0.2</span>
+        <span class="side-version">EASYRUN 1.0.4</span>
       </div>
     </aside>
 
@@ -330,7 +330,7 @@
 
     <footer class="page-footer">
       <span>本地运行 · 会话仅存内存 · 不上传账号到第三方</span>
-      <span>EASYRUN 0.2</span>
+      <span>EASYRUN 1.0.4</span>
     </footer>
   </main>
   </div>
@@ -393,7 +393,7 @@
 
       <div class="sheet-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.9 8.2 7 10 4.1-1.8 7-5.4 7-10V6l-7-3Z"/><path d="m9.2 12.2 2 2 3.7-4"/></svg>
-        <p>账号密码和接口地址只保存在这台电脑的本地配置中；登录会话只放在内存，关闭程序即失效。请勿把配置文件发给别人。</p>
+        <p>账号密码和接口地址只保存在本机的本地配置中；登录会话只放在内存，关闭程序即失效。请勿把配置文件发给别人。</p>
       </div>
     </div>
   </aside>
@@ -478,7 +478,18 @@
           </div>
 
           <div class="custom-local-block" id="customLocalBlock">
-            <div><strong>免费本地规划</strong><small>不需要高德 Key，也不会调用任何高德接口。右侧是内置坐标示意图，直接点击添加途经点；后端在本机按点击顺序连接途经点和任务必选点。轨迹为本地几何路线，不保证贴合真实道路。</small></div>
+            <div><strong>免费本地规划</strong><small>不需要高德 Key，也不会调用任何高德接口。右侧是内置坐标示意图，直接点击添加途经点；默认严格按你的点击顺序连接并闭合回首点，不会擅自追加或吸附任务打卡点。轨迹为本地几何路线，不保证贴合真实道路。</small></div>
+          </div>
+
+          <div class="switch-row custom-task-policy" id="customCheckpointPolicy">
+            <div>
+              <strong>自动补齐任务打卡点</strong>
+              <small id="customCheckpointPolicyHint">关闭（默认）：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。</small>
+            </div>
+            <label class="switch" title="自动补齐任务打卡点">
+              <input id="customIncludeCheckpoints" type="checkbox" aria-label="自动补齐任务打卡点">
+              <span></span>
+            </label>
           </div>
 
           <div class="custom-amap-credentials" id="customAmapCredentials" hidden>
@@ -507,7 +518,7 @@
             <button class="soft-button" id="resetCustomRoute" type="button" title="清空自定义途经点并切回系统默认自动路线">恢复默认路线</button>
           </div>
           <p class="form-error" id="customRouteError" role="alert" hidden></p>
-          <p class="field-hint">橙色是任务卡要求的打卡点，会自动接入路线并保证踩点；蓝色编号是你点击的自定义途经点。右侧未应用的修改不会改变跑步页已生效的计划。</p>
+          <p class="field-hint">蓝色编号是你点击的自定义途经点。橙色是任务打卡点：默认仅作参考，不会改变你的路线；开启「自动补齐任务打卡点」后才会接入并保证经过。右侧未应用的修改不会改变跑步页已生效的计划。</p>
         </div>
 
         <div class="data-card custom-route-preview">
@@ -516,7 +527,7 @@
             <img id="customAmapImage" class="custom-amap-image" alt="高德地图" draggable="false" hidden>
             <svg class="route-svg custom-route-overlay" id="customRouteSvg" viewBox="0 0 800 600" preserveAspectRatio="none" role="img" aria-label="路线选点与路线预览"></svg>
             <div class="map-empty" id="customPreviewEmpty"><strong>等待加载高德地图</strong><span>填写并保存高德 Web 服务 Key 后，这里会显示地图并可以点击添加点。</span></div>
-            <div class="custom-map-legend" id="customMapLegend"><span><i class="legend-dot custom-legend-task"></i>任务必踩点</span><span><i class="legend-dot custom-legend-way"></i>自定义途经点</span><span><i class="legend-line"></i><span id="customLegendRouteText">本地规划路线</span></span></div>
+            <div class="custom-map-legend" id="customMapLegend"><span><i class="legend-dot custom-legend-task"></i><span id="customLegendTaskLabel">任务打卡点（参考）</span></span><span><i class="legend-dot custom-legend-way"></i>自定义途经点</span><span><i class="legend-line"></i><span id="customLegendRouteText">本地规划路线</span></span></div>
           </div>
           <div class="custom-preview-summary" id="customPreviewSummary"></div>
           <div class="custom-preview-foot">

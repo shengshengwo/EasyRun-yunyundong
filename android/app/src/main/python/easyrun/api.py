@@ -238,7 +238,11 @@ class WorkbenchAPI:
             source = body.get("source", "amap")
             if source not in {"local", "amap"}:
                 raise ValidationError("地图选点路线来源仅支持 local / amap")
-            plan = self.manager.apply_waypoints(waypoints, source=source)
+            include_checkpoints = body.get("include_task_checkpoints", False)
+            if not isinstance(include_checkpoints, bool):
+                raise ValidationError("include_task_checkpoints 必须是布尔值")
+            plan = self.manager.apply_waypoints(
+                waypoints, source=source, include_task_checkpoints=include_checkpoints)
             return {"config": self.config_view(), "plan": plan.public_dict()}
         indices = body.get("indices")
         if not isinstance(indices, list):

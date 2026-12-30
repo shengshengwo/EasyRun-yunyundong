@@ -404,7 +404,9 @@ function renderStartButton() {
   }
   let mode = 'ready';
   let text = '开始跑步';
-  let actionNote = '预览与正式执行使用同一份计划';
+  let actionNote = state.plan && state.plan.checkpointPolicy === 'free'
+    ? '纯自定义路线：不强制任务打卡，可能影响合格判定'
+    : '预览与正式执行使用同一份计划';
   let disabled = false;
   let loading = false;
   const check = computeEligibility();
@@ -807,17 +809,28 @@ function renderRouteManaged() {
   const settings = (plan && plan.settings) || config.run;
   const custom = Array.isArray(config.customRouteIndices) ? config.customRouteIndices : [];
   const waypoints = Array.isArray(config.customRoutePoints) ? config.customRoutePoints : [];
+  const includeCheckpoints = config.customRouteIncludeCheckpoints === true;
   const order = custom.length ? custom.map((index) => `第 ${index + 1} 点`).join(' → ') : '';
   if (config.routeSource === 'amap') {
-    summary.textContent = `高德步行 · ${settings.marks} 个任务打卡点`;
-    note.textContent = waypoints.length
-      ? `地图选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入`
-      : (custom.length ? `自定义顺序：${order}` : '自动选点 · 在「定制路线」地图上点击添加途经点');
+    if (waypoints.length && !includeCheckpoints) {
+      summary.textContent = '高德步行 · 纯自定义路线';
+      note.textContent = `地图选点：${waypoints.length} 个自定义途经点 · 仅按手选点闭合 · 不强制任务打卡`;
+    } else {
+      summary.textContent = `高德步行 · ${settings.marks} 个任务打卡点`;
+      note.textContent = waypoints.length
+        ? `地图选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入`
+        : (custom.length ? `自定义顺序：${order}` : '自动选点 · 在「定制路线」地图上点击添加途经点');
+    }
   } else if (config.routeSource === 'local') {
-    summary.textContent = `免费本地规划 · ${settings.marks} 个任务打卡点`;
-    note.textContent = waypoints.length
-      ? `本地选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入 · 零高德调用`
-      : '免费本地规划 · 在「定制路线」地图上点击添加途经点';
+    if (waypoints.length && !includeCheckpoints) {
+      summary.textContent = '免费本地规划 · 纯自定义路线';
+      note.textContent = `本地选点：${waypoints.length} 个自定义途经点 · 仅按手选点闭合 · 不强制任务打卡 · 零高德调用`;
+    } else {
+      summary.textContent = `免费本地规划 · ${settings.marks} 个任务打卡点`;
+      note.textContent = waypoints.length
+        ? `本地选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入 · 零高德调用`
+        : '免费本地规划 · 在「定制路线」地图上点击添加途经点';
+    }
   } else {
     summary.textContent = `${ROUTE_LABELS[settings.route] || settings.route} · ${settings.marks} 个任务打卡点`;
     note.textContent = custom.length ? `自定义顺序：${order}` : '默认系统规划 · 可在「定制路线」免费本地选点，或切换高德真实路网';
@@ -1547,6 +1560,8 @@ function activatePage(page) {
   } else {
     const main = document.querySelector('main.page');
     if (main) main.scrollTop = 0;
+    // 窄屏/平板布局由文档本身滚动；切回“跑步”时同样应回到工作台顶部。
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }
 }
 
@@ -1774,6 +1789,7 @@ function resetCustomDesign() {
     waypoints: stored
       .map((point) => ({ lon: Number(point.lon), lat: Number(point.lat) }))
       .filter((point) => Number.isFinite(point.lon) && Number.isFinite(point.lat)),
+    includeCheckpoints: config.customRouteIncludeCheckpoints === true,
     dirty: false,
   };
   state.customError = '';
@@ -1782,13 +1798,15 @@ function resetCustomDesign() {
 function markCustomDirty() {
   const config = state.config || {};
   const savedSource = config.routeSource === 'amap' ? 'amap' : 'local';
+  const savedInclude = config.customRouteIncludeCheckpoints === true;
   const saved = (config.routeSource === 'amap' || config.routeSource === 'local')
     && Array.isArray(config.customRoutePoints)
     ? config.customRoutePoints.map((point) => [Number(point.lon).toFixed(6), Number(point.lat).toFixed(6)])
     : [];
   const current = state.customDesign.waypoints.map((point) => [point.lon.toFixed(6), point.lat.toFixed(6)]);
   state.customDesign.dirty = JSON.stringify(current) !== JSON.stringify(saved)
-    || state.customDesign.source !== savedSource;
+    || state.customDesign.source !== savedSource
+    || !!state.customDesign.includeCheckpoints !== savedInclude;
 }
 
 function mapErrorMessage() {
@@ -1885,7 +1903,10 @@ function renderCustomRouteOverlay(task, plan, design, view) {
   }
   const checkpoints = (task && task.checkpoints) || [];
   const marks = (plan && plan.settings && plan.settings.marks) || config.run.marks;
-  const required = previewRequiredIndices(checkpoints.length, marks);
+  // 系统默认或显式开启“自动补齐”时才把任务点标成必踩；纯自定义模式仅作橙色参考。
+  const enforceCheckpoints = !!design.includeCheckpoints
+    || (config.routeSource === 'system' && !design.dirty);
+  const required = enforceCheckpoints ? previewRequiredIndices(checkpoints.length, marks) : new Set();
   checkpoints.forEach((checkpoint, index) => {
     const [x, y] = customMapPixel(checkpoint, view);
     const isRequired = required.has(index);
@@ -1898,7 +1919,9 @@ function renderCustomRouteOverlay(task, plan, design, view) {
       group.appendChild(text);
     }
     const title = svgElement('title');
-    title.textContent = `任务打卡点 ${index + 1}${isRequired ? '（必踩，自动接入路线）' : ''}`;
+    title.textContent = `任务打卡点 ${index + 1}${isRequired
+      ? '（必踩，自动接入路线）'
+      : (enforceCheckpoints ? '' : '（仅作参考，不强制经过）')}`;
     group.appendChild(title);
     svg.appendChild(group);
   });
@@ -1942,6 +1965,18 @@ function renderCustomRoutePage() {
   const defaultActive = config.routeSource === 'system' && !design.dirty;
   const actionIdle = localMode ? '生成并应用本地路线' : '生成并应用高德路线';
   const actionBusy = localMode ? '正在本地生成路线…' : '正在按高德步行规划…';
+  const includeCheckpoints = !!design.includeCheckpoints;
+  const includeSwitch = $('customIncludeCheckpoints');
+  includeSwitch.checked = includeCheckpoints;
+  includeSwitch.disabled = busy;
+  $('customCheckpointPolicy').classList.toggle('enabled', includeCheckpoints);
+  $('customCheckpointPolicyHint').textContent = includeCheckpoints
+    ? '已开启：会把当前任务所需的打卡点补进路线并保证经过，路线可能偏离你手选的形状，用于提高达标概率。'
+    : (defaultActive
+      ? '关闭（默认）：当前仍是系统默认路线；应用自定义路线后只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响合格判定。'
+      : '关闭（默认）：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。');
+  $('customLegendTaskLabel').textContent = includeCheckpoints || defaultActive
+    ? '任务必踩点' : '任务打卡点（参考）';
 
   document.querySelectorAll('#customRouteSource [data-custom-source]').forEach((button) => {
     const active = button.dataset.customSource === design.source;
@@ -1956,6 +1991,9 @@ function renderCustomRoutePage() {
   $('customMapFootHint').textContent = localMode
     ? '点击地图空白处添加一个途经点；数量不限，可随时移除或撤销。免费本地规划无需任何 Key、不调用任何高德接口；轨迹为本地几何路线，不保证贴合真实道路。'
     : '点击地图空白处添加一个途经点；数量不限，但点越多首次生成高德路线时逐段消耗的步行规划调用越多。相同路段会复用缓存，失败时保留原路线与旧计划。';
+  $('customMapFootHint').textContent += includeCheckpoints
+    ? ' 当前已开启任务点自动补齐，生成时会额外接入任务打卡点。'
+    : ' 当前为纯自定义：只使用你添加的途经点并闭合回首点。';
 
   const appliedBadge = $('customRouteAppliedBadge');
   appliedBadge.textContent = design.dirty ? '有未应用的修改'
@@ -2066,7 +2104,23 @@ function renderCustomRoutePage() {
     summary.innerHTML = `<div class="custom-preview-pending"><strong>途经点尚未应用</strong><span>当前已选 ${waypoints.length} 个途经点${hasSavedRoute && previewReady ? `，地图上的实线仍是上次已应用的${savedSource === 'local' ? '本地' : '高德'}路线` : ''}；点击左侧「${actionIdle}」后才会替换跑步页计划。</span></div>`;
   } else if ((applied || defaultActive) && state.plan && Array.isArray(state.plan.points)) {
     const plan = state.plan;
+    const enforced = plan.checkpointPolicy
+      ? plan.checkpointPolicy !== 'free'
+      : (defaultActive || config.customRouteIncludeCheckpoints === true);
     const required = (plan.requiredCheckpoints || []).map((index) => `第 ${index + 1} 点`).join('、') || '--';
+    const appliedModeText = defaultActive
+      ? '系统默认路线 · 自动选点'
+      : `${localMode ? '免费本地规划' : '高德地图选点'} · ${savedPoints.length} 个自定义途经点 · ${config.customRouteIncludeCheckpoints ? '自动补齐任务点' : '纯自定义'}`;
+    const checkpointSummary = defaultActive
+      ? `${required}（系统默认自动接入）`
+      : (enforced
+        ? `${required}（${localMode ? '自动接入本地路线' : '自动接入步行路线'}）`
+        : '不强制经过（仅作参考）');
+    const policyWarning = enforced ? '' : `
+      <div class="custom-policy-note">
+        <strong>当前是纯自定义路线</strong>
+        <span>只按你的途经点顺序闭合，任务打卡点不会自动插入；提交时也不会把任务点标成已打卡，是否合格以学校服务端为准。需要兼顾时，可开启「自动补齐任务打卡点」后重新应用。</span>
+      </div>`;
     summary.innerHTML = `
       <div class="custom-preview-stats">
         <div><small>距离</small><strong>${Number(plan.settings.dist_km).toFixed(1)} km</strong></div>
@@ -2074,8 +2128,9 @@ function renderCustomRoutePage() {
         <div><small>平均配速</small><strong>${Number(plan.settings.pace).toFixed(2)}</strong></div>
         <div><small>轨迹点</small><strong>${plan.totalPoints}</strong></div>
       </div>
-      <div class="custom-preview-line"><small>已应用路线</small><strong>${defaultActive ? '系统默认路线 · 自动选点' : `${localMode ? '免费本地规划' : '高德地图选点'} · ${savedPoints.length} 个自定义途经点`}</strong></div>
-      <div class="custom-preview-line"><small>任务必踩点</small><strong>${required}（${defaultActive ? '系统默认自动接入' : (localMode ? '自动接入本地路线' : '自动接入步行路线')}）</strong></div>`;
+      <div class="custom-preview-line"><small>已应用路线</small><strong>${appliedModeText}</strong></div>
+      <div class="custom-preview-line"><small>任务打卡点</small><strong>${checkpointSummary}</strong></div>
+      ${policyWarning}`;
   } else {
     summary.innerHTML = defaultActive
       ? '<p class="field-hint">当前使用系统默认路线，无需自定义途经点。直接点击右侧地图添加至少 2 个点并应用后，才会切换为自定义路线。</p>'
@@ -2174,6 +2229,7 @@ async function applyCustomRoute() {
     return;
   }
   const source = design.source === 'amap' ? 'amap' : 'local';
+  const includeTaskCheckpoints = !!design.includeCheckpoints;
   if (source === 'amap' && !config.amapKeyConfigured) {
     toast('请先在左侧填写并保存高德 Web 服务 Key', 'info', 4200);
     return;
@@ -2189,7 +2245,10 @@ async function applyCustomRoute() {
   state.customError = '';
   renderCustomRoutePage();
   try {
-    const data = await apiRequest('/api/custom-route', { method: 'POST', body: { source, waypoints } });
+    const data = await apiRequest('/api/custom-route', {
+      method: 'POST',
+      body: { source, waypoints, include_task_checkpoints: includeTaskCheckpoints },
+    });
     state.config = data.config;
     state.draft = clone(data.config.run);
     state.plan = data.plan;
@@ -2202,9 +2261,12 @@ async function applyCustomRoute() {
     resetCustomDesign();
     applyControls();
     renderAll();
+    const policyNote = includeTaskCheckpoints
+      ? '已自动补齐任务打卡点'
+      : '纯自定义闭合，不强制打卡';
     toast(source === 'local'
-      ? `已应用免费本地路线：${waypoints.length} 个自定义途经点，任务必踩点已自动接入；未调用高德接口`
-      : `已应用高德步行路线：${waypoints.length} 个自定义途经点，任务必踩点已自动接入`, 'success', 4400);
+      ? `已应用本地路线：${waypoints.length} 个点，${policyNote}；未调用高德接口`
+      : `已应用高德路线：${waypoints.length} 个点，${policyNote}`, 'success', 3800);
   } catch (error) {
     const label = source === 'local' ? '本地' : '高德';
     state.customError = error.message || `生成${label}路线失败`;
@@ -2894,6 +2956,18 @@ function bindSettings() {
   $('customClearPoints').addEventListener('click', clearCustomWaypoints);
   $('saveCustomRoute').addEventListener('click', () => { void applyCustomRoute(); });
   $('resetCustomRoute').addEventListener('click', () => { void resetCustomRouteToDefault(); });
+  $('customIncludeCheckpoints').addEventListener('change', (event) => {
+    const design = state.customDesign;
+    if (!design || state.customSaving || state.customResetting
+        || (state.job && state.job.status === 'running')) {
+      event.target.checked = !!design?.includeCheckpoints;
+      return;
+    }
+    design.includeCheckpoints = !!event.target.checked;
+    state.customError = '';
+    markCustomDirty();
+    renderCustomRoutePage();
+  });
   document.querySelectorAll('#customRouteSource [data-custom-source]').forEach((button) => {
     button.addEventListener('click', () => {
       const design = state.customDesign;

@@ -80,6 +80,7 @@ class AppConfig:
     route_source: str = "system"
     custom_route_indices: tuple[int, ...] = ()
     custom_route_points: tuple[tuple[float, float], ...] = ()
+    custom_route_include_checkpoints: bool = False
 
     @property
     def device(self) -> DeviceIdentity:
@@ -114,6 +115,9 @@ class AppConfig:
         schedule_skip = data.get("schedule_skip_qualified", True)
         if not isinstance(schedule_enabled, bool) or not isinstance(schedule_skip, bool):
             raise ConfigError("定时任务开关必须是布尔值")
+        include_checkpoints = data.get("custom_route_include_checkpoints", False)
+        if not isinstance(include_checkpoints, bool):
+            raise ConfigError("custom_route_include_checkpoints 必须是布尔值")
         schedule_time = str(data.get("schedule_time", "07:30"))
         if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", schedule_time):
             raise ConfigError("schedule_time 必须是 HH:MM")
@@ -146,6 +150,7 @@ class AppConfig:
                    schedule_days=schedule_days, schedule_skip_qualified=schedule_skip,
                    route_source=route_source, custom_route_indices=tuple(custom_indices),
                    custom_route_points=custom_points,
+                   custom_route_include_checkpoints=include_checkpoints,
                    **values)
 
     def to_storage_dict(self) -> dict[str, Any]:
@@ -167,6 +172,7 @@ class AppConfig:
             "route_source": self.route_source,
             "custom_route_indices": list(self.custom_route_indices),
             "custom_route_points": [[lon, lat] for lon, lat in self.custom_route_points],
+            "custom_route_include_checkpoints": self.custom_route_include_checkpoints,
             "amap_key": self.amap_key,
             "amap_secret": self.amap_secret,
         }
@@ -187,6 +193,7 @@ class AppConfig:
             "customRouteIndices": list(self.custom_route_indices),
             "customRoutePoints": [{"lon": lon, "lat": lat}
                                   for lon, lat in self.custom_route_points],
+            "customRouteIncludeCheckpoints": self.custom_route_include_checkpoints,
             "passwordConfigured": bool(self.password),
             "amapKeyConfigured": bool(self.amap_key),
             "amapSecretConfigured": bool(self.amap_secret),
@@ -252,7 +259,7 @@ class AppConfig:
             raise ValidationError("路线来源仅支持 system / local / amap")
         if source == "system":
             return replace(self, route_source=source, custom_route_indices=(),
-                           custom_route_points=())
+                           custom_route_points=(), custom_route_include_checkpoints=False)
         return replace(self, route_source=source)
 
     def with_custom_route(self, *, source: Any, route: Any, indices: Sequence[int]) -> "AppConfig":
@@ -276,14 +283,18 @@ class AppConfig:
         else:
             run = self.run.updated({"route": route})
         return replace(self, route_source=source, run=run,
-                       custom_route_indices=tuple(normalized), custom_route_points=())
+                       custom_route_indices=tuple(normalized), custom_route_points=(),
+                       custom_route_include_checkpoints=False)
 
     def with_amap_waypoints(self, points: Any) -> "AppConfig":
         return self.with_waypoints(points, source="amap")
 
-    def with_waypoints(self, points: Any, *, source: str = "amap") -> "AppConfig":
+    def with_waypoints(self, points: Any, *, source: str = "amap",
+                       include_checkpoints: bool = False) -> "AppConfig":
         if source not in {"local", "amap"}:
             raise ValidationError("地图选点路线来源仅支持 local / amap")
+        if not isinstance(include_checkpoints, bool):
+            raise ValidationError("自动补齐任务打卡点必须是布尔值")
         try:
             parsed = _parse_route_points(points)
         except ValueError as exc:
@@ -291,7 +302,8 @@ class AppConfig:
         if len(parsed) < 2:
             raise ValidationError("请在地图上至少添加 2 个途经点")
         return replace(self, route_source=source, custom_route_indices=(),
-                       custom_route_points=parsed)
+                       custom_route_points=parsed,
+                       custom_route_include_checkpoints=include_checkpoints)
 
     def with_amap_credentials(self, *, key: Any = None, secret: Any = None) -> "AppConfig":
         updates: dict[str, str] = {}
@@ -437,9 +449,11 @@ class ConfigStore:
         with self._lock:
             return self._commit(self._config.with_amap_waypoints(points))
 
-    def update_waypoints(self, points: Any, *, source: str = "amap") -> AppConfig:
+    def update_waypoints(self, points: Any, *, source: str = "amap",
+                         include_checkpoints: bool = False) -> AppConfig:
         with self._lock:
-            return self._commit(self._config.with_waypoints(points, source=source))
+            return self._commit(self._config.with_waypoints(
+                points, source=source, include_checkpoints=include_checkpoints))
 
     def update_amap_credentials(self, *, key: Any = None, secret: Any = None) -> AppConfig:
         with self._lock:

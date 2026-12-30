@@ -255,6 +255,7 @@ class RunPlan:
     required_checkpoints: tuple[int, ...]
     points: tuple[TrackPoint, ...]
     seed: int
+    checkpoint_policy: str = "required"
 
     @property
     def pace(self) -> float:
@@ -276,6 +277,7 @@ class RunPlan:
             "task": self.task.public_dict(),
             "device": self.device.to_dict(),
             "requiredCheckpoints": list(self.required_checkpoints),
+            "checkpointPolicy": self.checkpoint_policy,
             "checkpoints": [{"lon": lon, "lat": lat} for lon, lat in self.task.checkpoints],
             "points": [point.public_dict() for point in self.points],
             "totalPoints": self.total_points,

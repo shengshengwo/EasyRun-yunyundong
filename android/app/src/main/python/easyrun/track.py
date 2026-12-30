@@ -271,13 +271,22 @@ def generate_points_from_cycle(settings: RunSettings, checkpoints: Iterable[Coor
                                now: float | None = None,
                                required_indices: Sequence[int] | None = None,
                                cadence_bounds: tuple[float, float] | None = None,
+                               enforce_checkpoints: bool = True,
                                ) -> tuple[tuple[TrackPoint, ...], tuple[int, ...], int]:
-    """沿外部规划好的闭合路网循环（例如高德步行路线），重采样为目标里程与点数。"""
+    """沿闭合路网循环（例如高德步行或纯自定义路线），重采样为目标里程与点数。
+
+    enforce_checkpoints=False 时只使用给定的 cycle，不挑选、不追加、不吸附
+    任务打卡点；纯自定义路线走这条分支。默认 True 保持自动/补齐路线原行为。
+    """
     cps = _validated_checkpoints(checkpoints)
-    required = (select_required_indices(len(cps), settings.marks)
-                if required_indices is None
-                else validate_required_indices(required_indices, len(cps), settings.marks))
-    ordered = [cps[index] for index in required]
+    if enforce_checkpoints:
+        required = (select_required_indices(len(cps), settings.marks)
+                    if required_indices is None
+                    else validate_required_indices(required_indices, len(cps), settings.marks))
+        ordered = [cps[index] for index in required]
+    else:
+        required = ()
+        ordered = []
     vertices: list[Coordinate] = []
     for item in cycle:
         lon, lat = float(item[0]), float(item[1])
@@ -303,7 +312,8 @@ def generate_points_from_cycle(settings: RunSettings, checkpoints: Iterable[Coor
     if len(dense) < 3:
         raise PlanError("高德规划路线过短", code="amap_failed", status=502)
     samples = _resample(dense, cumulative, target_m, settings.n_points)
-    _snap_required(samples, ordered)
+    if enforce_checkpoints:
+        _snap_required(samples, ordered)
     actual_seed = secrets.randbits(63) if seed is None else int(seed)
     rng = random.Random(actual_seed)
     cadence_rng = random.Random(actual_seed ^ 0x5CAD3)
@@ -328,24 +338,29 @@ def generate_points_from_cycle(settings: RunSettings, checkpoints: Iterable[Coor
 def build_plan_cycle(settings: RunSettings, task: TaskCard, device: DeviceIdentity,
                      cycle: Sequence[Coordinate], *, seed: int | None = None,
                      now: float | None = None,
-                     required_indices: Sequence[int] | None = None) -> RunPlan:
+                     required_indices: Sequence[int] | None = None,
+                     enforce_checkpoints: bool = True) -> RunPlan:
     created_epoch = time.time() if now is None else now
     points, required, actual_seed = generate_points_from_cycle(
         settings, task.checkpoints, cycle, seed=seed, now=created_epoch,
-        required_indices=required_indices, cadence_bounds=_cadence_bounds(task))
+        required_indices=required_indices, cadence_bounds=_cadence_bounds(task),
+        enforce_checkpoints=enforce_checkpoints)
     return RunPlan(
         id=new_id("plan"), created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(created_epoch)),
         settings=settings, task=task, device=device,
         required_checkpoints=required, points=points, seed=actual_seed,
+        checkpoint_policy="required" if enforce_checkpoints else "free",
     )
 
 
 def build_plan_amap(settings: RunSettings, task: TaskCard, device: DeviceIdentity,
                     cycle: Sequence[Coordinate], *, seed: int | None = None,
                     now: float | None = None,
-                    required_indices: Sequence[int] | None = None) -> RunPlan:
+                    required_indices: Sequence[int] | None = None,
+                    enforce_checkpoints: bool = True) -> RunPlan:
     return build_plan_cycle(settings, task, device, cycle, seed=seed, now=now,
-                            required_indices=required_indices)
+                            required_indices=required_indices,
+                            enforce_checkpoints=enforce_checkpoints)
 
 
 def checkpoint_distances(plan: RunPlan, checkpoints: Sequence[Coordinate] | None = None) -> list[float]:

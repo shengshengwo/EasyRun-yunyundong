@@ -14,7 +14,7 @@
 ## 发布版参数
 
 - 应用包名：`com.easyrun.app`；`minSdk 24`（Android 7.0），`targetSdk 36`。
-- 当前版本：`versionCode 3` / `versionName 1.0.2`。
+- 当前版本：`versionCode 5` / `versionName 1.0.4`（纯自定义路线默认不强制任务打卡点；可开启自动补齐；保留恢复默认路线）。
 - 原生架构：`arm64-v8a`（真机）与 `x86_64`（模拟器）；内嵌 CPython 3.12，不使用 32 位 ABI。
 - 依赖：Android Gradle Plugin `9.5.3`、Chaquopy `17.2.0`、Gradle `9.9.x`、JDK 17、Android SDK Platform 36 与 Build-Tools 36.1.0。
 - 发布证书：`CN=EasyRun, OU=EasyRun, O=EasyRun, L=Local, ST=Local, C=CN`，RSA 3072，APK Signature Scheme V2/V3。
