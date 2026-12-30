@@ -1,19 +1,49 @@
+# Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local configuration, credentials and runtime records (never publish)
 config.json
+config.local.json
 accounts.json
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 *.tmp
 *.log
-.pytest_cache/
-.venv/
-venv/
+/data/
+
+# Python packaging / IDE / OS
 build/
 dist/
 *.spec
 .DS_Store
 tests/_*
-# 仅忽略根目录下的运行期数据目录；easyrun/data/schools.json 是程序必需的内置目录，需纳入版本控制
-/data/
+
+# Android / Gradle (project lives in android/)
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Release signing material and backups — must stay outside the repository
+.apk-signing/
+signing/
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pfx

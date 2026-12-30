@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EasyRun</string>
+    <string name="loading_title">正在启动 EasyRun…</string>
+    <string name="loading_subtitle">正在准备本地工作台</string>
+    <string name="error_title">EasyRun 暂时无法启动</string>
+    <string name="error_default">本地服务没有正常启动，请点击重试。</string>
+    <string name="page_error_title">页面加载失败</string>
+    <string name="page_error_default">本地工作台没有正常响应，请点击重试。</string>
+    <string name="action_retry">重试</string>
+    <string name="action_share_log">分享错误日志</string>
+    <string name="share_log_title">分享 EasyRun 错误日志</string>
+    <string name="share_log_subject">EasyRun Android 启动错误日志</string>
+    <string name="share_log_footer">请把以上错误信息发给开发者；日志不包含账号、密码或网页内容。</string>
+    <string name="confirm_ok">确定</string>
+    <string name="confirm_cancel">取消</string>
+    <string name="external_link_unavailable">没有可以打开此链接的应用</string>
+    <string name="running_in_background">EasyRun 正在执行任务，已转到后台继续运行</string>
+    <string name="notification_channel_name">EasyRun 本地服务</string>
+    <string name="notification_channel_description">显示 EasyRun 后台运行状态，并允许随时退出</string>
+    <string name="notification_title">EasyRun 正在运行</string>
+    <string name="notification_text">点按返回工作台；任务在后台继续执行</string>
+    <string name="notification_stop">退出</string>
+</resources>
