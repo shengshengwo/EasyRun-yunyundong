@@ -29,8 +29,8 @@ android {
         applicationId = "com.easyrun.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.3.0"
+        versionCode = 9
+        versionName = "1.1.0"
 
         ndk {
             // 现代真机（ARM64）与 x86_64 模拟器；Python 3.12 不再支持 32 位 ABI。

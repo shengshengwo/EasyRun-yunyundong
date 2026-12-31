@@ -6,7 +6,7 @@
 
 **一个把参数、路线、执行与记录收进本地的小小工作台。**
 
-![Version](https://img.shields.io/badge/version-1.3.0-167a57)
+![Version](https://img.shields.io/badge/version-1.1.0-167a57)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Runtime](https://img.shields.io/badge/runtime-zero%20third--party%20deps-2ea44f)
 ![Android](https://img.shields.io/badge/Android-7.0%2B%20arm64-3DDC84?logo=android&logoColor=white)
@@ -37,18 +37,18 @@
 
 | 平台 | 成品 | 版本与形态 | 文件大小 |
 | --- | --- | --- | --- |
-| Windows 10 / 11（64 位） | `EasyRun.exe` | **v1.3.0** 单文件独立版，免安装，启动时请求管理员权限 | 9,622,893 字节（约 9.18 MB） |
-| Android 7.0+（64 位 ARM 手机 / 平板） | `EasyRun.apk` | **v1.3.0** 发布签名版，`arm64-v8a`（另含 `x86_64` 供模拟器） | 40,280,593 字节（约 38.41 MB） |
+| Windows 10 / 11（64 位） | `EasyRun.exe` | **v1.1.0** 单文件独立版，免安装，启动时请求管理员权限 | 9,621,269 字节（约 9.18 MB） |
+| Android 7.0+（64 位 ARM 手机 / 平板） | `EasyRun.apk` | **v1.1.0** 发布签名版，`arm64-v8a`（另含 `x86_64` 供模拟器） | 40,280,588 字节（约 38.41 MB） |
 
-> 当前 Windows 与 Android 两个成品均为 **v1.3.0**，均以本仓库 **Releases** 为准。下载后建议核对下方的[成品校验信息](#成品校验信息)，不要使用来源不明的二次打包版本。
+> 当前 Windows 与 Android 两个成品均为 **v1.1.0**，均以本仓库 **Releases** 为准。下载后建议核对下方的[成品校验信息](#成品校验信息)，不要使用来源不明的二次打包版本。
 
-## v1.3.0 · 开源正版指引版
+## v1.1.0 · 开源正版指引版
 
 > **版本简介**
 >
-> EasyRun v1.3.0 是一次围绕“开源正版指引”展开的体验升级。从本版开始，Windows 与 Android 每次打开工作台都会先展示一则清晰的启动公告：EasyRun 是开源免费软件，所有功能均可免费使用，不存在付费版、会员或授权码；如果你是通过付费渠道获得本软件的，请立即停止付款，并尽快联系卖家申请退款。公告同时给出项目 GitHub 开源仓库，方便核对来源、获取更新与反馈问题。
+> EasyRun v1.1.0 正式发布。Windows 与 Android 每次打开工作台都会先展示一则清晰的启动公告：EasyRun 是开源免费软件，所有功能均可免费使用，不存在付费版、会员或授权码；如果你是通过付费渠道获得本软件的，请立即停止付款，并尽快联系卖家申请退款。公告同时给出项目 GitHub 开源仓库，方便核对来源、获取更新与反馈问题。
 >
-> 除了让“开源免费”更醒目，本版完整保留 v1.2.0 的路线就近吸附与本地静态底图能力，以及更克制的新版工作台和完整的键盘无障碍交互。两个平台同步发布：Windows `1.3.0.0` 继续请求 UAC 管理员权限，Android `versionCode 8 / versionName 1.3.0` 沿用原发布证书，可直接覆盖安装旧版。完整变更见 [`CHANGELOG.md`](CHANGELOG.md)，设计约束见 [`DESIGN.md`](DESIGN.md)。
+> 除了让“开源免费”更醒目，本版还完整包含更克制的新版工作台、路线就近吸附、本地真实静态底图、完整的键盘无障碍交互，以及 Windows 管理员权限支持。两个平台同步发布：Windows `1.1.0.0` 使用 UAC 管理员权限，Android `versionCode 9 / versionName 1.1.0` 沿用原发布证书，可直接覆盖安装此前版本。完整变更见 [`CHANGELOG.md`](CHANGELOG.md)，设计约束见 [`DESIGN.md`](DESIGN.md)。
 
 ### 本版更新
 
@@ -57,7 +57,7 @@
 - **自动补齐不再绕成一团**：开启后，每个必踩任务点会匹配给互不重复的最近途经点，再把该途经点原位吸附到任务点。只要途经点数量足够，顶点数量与环线顺序保持不变，只发生局部形变；途经点不足时，剩余任务点插入最近路段，不会追到路线末尾来回穿插。
 - **本地规划有了真实参照**：已配置高德 Web 服务 Key 时，免费本地规划会自动加载高德静态地图作为选点底图，方便对照真实街区与道路；路线仍由本地几何计算，不改成步行规划，底图请求会消耗少量静态地图额度。
 - **没有 Key 也能离线选点**：未配置 Key 时不发起任何地图请求，继续使用离线示意画布；静态底图加载失败也会自动回退到离线示意。点击添加、撤销、清空与应用本地路线的行为完全不变。
-- **双端同步重打包**：Windows 保持 UAC `requireAdministrator` 并升级到 `1.3.0.0`；Android 仍使用原发布证书，`versionCode 8 / versionName 1.3.0`，可覆盖安装此前版本。
+- **双端同步重打包**：Windows 保持 UAC `requireAdministrator`，文件版本为 `1.1.0.0`；Android 仍使用原发布证书，`versionCode 9 / versionName 1.1.0`，可覆盖安装此前版本。
 
 ---
 
@@ -74,7 +74,7 @@
 
 > **关于 UAC 与 SmartScreen**
 >
-> v1.3.0 的 EXE 在清单中声明 **`requireAdministrator`**。这是为了让程序提升权限后能稳定拉起本机浏览器，因此双击时出现 UAC 属于预期行为。EXE 未做商业代码签名，UAC 或 SmartScreen 可能把发布者显示为“未知”或提示“已保护你的电脑”；请只从本仓库 Releases 下载，确认来源可信并核对 SHA-256 后，再在明确知情的本机使用。建议将 EXE 放在当前用户可写的文件夹中，因为它需要在同级保存配置与历史库。
+> v1.1.0 的 EXE 在清单中声明 **`requireAdministrator`**。这是为了让程序提升权限后能稳定拉起本机浏览器，因此双击时出现 UAC 属于预期行为。EXE 未做商业代码签名，UAC 或 SmartScreen 可能把发布者显示为“未知”或提示“已保护你的电脑”；请只从本仓库 Releases 下载，确认来源可信并核对 SHA-256 后，再在明确知情的本机使用。建议将 EXE 放在当前用户可写的文件夹中，因为它需要在同级保存配置与历史库。
 
 ### 方式二：Android APK
 
@@ -115,7 +115,7 @@ python -m pip install pyinstaller==6.22.3 pillow
 powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Python (Get-Command python).Source
 ```
 
-脚本从 [`tools/version_info.txt`](tools/version_info.txt) 写入 `1.3.0.0` 文件版本，并启用 `--uac-admin` 生成 `requireAdministrator` 清单；成品默认输出到 `dist/EasyRun.exe`。Android 的签名、SDK 与构建步骤见 [`android/README.md`](android/README.md)。
+脚本从 [`tools/version_info.txt`](tools/version_info.txt) 写入 `1.1.0.0` 文件版本，并启用 `--uac-admin` 生成 `requireAdministrator` 清单；成品默认输出到 `dist/EasyRun.exe`。Android 的签名、SDK 与构建步骤见 [`android/README.md`](android/README.md)。
 
 **配置文件模板**：仓库只提供不含任何凭据的 [`config.example.json`](config.example.json)。需要自定义初始值时，可复制为 `config.json` 再修改；程序首次保存设置时也会自动生成 `config.json`。真实的 `config.json`、`data/`、数据库和账号文件均已被 `.gitignore` 忽略，请不要强制提交。
 
@@ -175,40 +175,40 @@ powershell -ExecutionPolicy Bypass -File .\tools\build_windows.ps1 -Python (Get-
 - **无障碍与响应式**：默认页、设置、学校选择器、定制路线、运行中及历史页面的 axe 检查均为 0 违规；320–1920px 共 13 个视口通过，无横向溢出、无控件裁切、无日志遮挡。
 - **Impeccable 设计扫描**：静态问题由 105 项降至 2 条提示，均为地图画布作为产品核心数据视口的有意保留；对齐测量 0 问题。详见 [`DESIGN.md`](DESIGN.md)。
 - **启动公告交互验证**：在 1440px、390px、320px 三种宽度下共 33 项检查通过，覆盖首次弹出、文案与链接、背景不可操作、初始焦点、Tab 焦点循环、Esc/确认关闭、每次启动重新显示及关闭后恢复正常操作；公告打开状态 axe 检查 0 违规。
-- **Windows 打包校验**：v1.3.0 使用 PyInstaller 6.22.3 + Python 3.12.15 重新生成单文件；PE 文件版本与产品版本均为 `1.3.0.0`，清单 `requestedExecutionLevel` 为 `requireAdministrator`。归档内新版首页、样式、脚本、字体、地图与学校目录和源码逐字节一致。UAC 是系统交互提示，需要使用者本人确认，自动化构建环境不会代为点击。
-- **Android 打包校验**：APK 的 `versionCode 8 / versionName 1.3.0`、启动组件、`arm64-v8a` 与 `x86_64` 原生库均已核对；APK Signature Scheme V2/V3 与 zipalign 校验通过，发布证书 SHA-256 与旧版一致。压缩包内嵌的新前端、字体、地图、学校目录与 24 个 Python 源文件均与仓库一致。
+- **Windows 打包校验**：v1.1.0 使用 PyInstaller 6.22.3 + Python 3.12.15 重新生成单文件；PE 文件版本与产品版本均为 `1.1.0.0`，清单 `requestedExecutionLevel` 为 `requireAdministrator`。归档内新版首页、样式、脚本、字体、地图与学校目录和源码逐字节一致。UAC 是系统交互提示，需要使用者本人确认，自动化构建环境不会代为点击。
+- **Android 打包校验**：APK 的 `versionCode 9 / versionName 1.1.0`、启动组件、`arm64-v8a` 与 `x86_64` 原生库均已核对；APK Signature Scheme V2/V3 与 zipalign 校验通过，发布证书 SHA-256 与旧版一致。压缩包内嵌的新前端、字体、地图、学校目录与 24 个 Python 源文件均与仓库一致。
 - **本地底图浏览器验证**：18 项检查通过，覆盖无 Key 纯离线示意、有 Key 自动加载真实静态底图、底图失败自动降级并可继续选点；离线页 axe 检查 0 违规，无运行期异常。
-- **Android 真机说明**：v1.0.2 曾在真实安卓手机安装、启动并试用，v1.0.3 的平板/手机响应式排版在真实设备上确认。v1.3.0 沿用同一后端、启动逻辑与发布证书，并完成上述离线与打包校验；本次打包环境未连接安卓真机，真机安装回归待使用者确认。
+- **Android 真机说明**：v1.0.2 曾在真实安卓手机安装、启动并试用，v1.0.3 的平板/手机响应式排版在真实设备上确认。v1.1.0 沿用同一后端、启动逻辑与发布证书，并完成上述离线与打包校验；本次打包环境未连接安卓真机，真机安装回归待使用者确认。
 
 ### 成品校验信息
 
-下表记录当前两款 v1.3.0 成品的实际校验值。任何字节变化（包括重新打包或二次修改）都会改变这些值；核对一致只能说明文件字节与已验证版本相同，不能替代对下载来源的信任。
+下表记录当前两款 v1.1.0 成品的实际校验值。任何字节变化（包括重新打包或二次修改）都会改变这些值；核对一致只能说明文件字节与已验证版本相同，不能替代对下载来源的信任。
 
-#### EasyRun.apk · Android v1.3.0
+#### EasyRun.apk · Android v1.1.0
 
 | 校验项目 | 值 |
 | --- | --- |
 | 文件名 | `EasyRun.apk` |
-| 版本 | `versionCode 8` / `versionName 1.3.0` |
-| 文件大小 | `40280593` 字节（约 38.41 MB） |
-| 文件修改时间 | `2026-12-31 11:20:51`（UTC+8） |
-| MD5 | `ED38A7FF14D4D8BF590202D33A250162` |
-| SHA-1 | `1E401E47303F7E057256006362DCEBFD1DCEFFB6` |
-| SHA-256 | `667691D80089E66D33792FC3347DBC268014169D2E6E4DC7EF4DC84C2CA496D3` |
-| CRC32 | `EA83BFE9` |
+| 版本 | `versionCode 9` / `versionName 1.1.0` |
+| 文件大小 | `40280588` 字节（约 38.41 MB） |
+| 文件修改时间 | `2026-12-31 11:35:53`（UTC+8） |
+| MD5 | `3537FEFD15563115961ED3D56C14F4D6` |
+| SHA-1 | `01D37C91F2859CD98E1C1C5179C766F9708E7379` |
+| SHA-256 | `57F7F5E54B25A4FCAE0F8245234B133D220D02F57DA99CFE7E5013E9B58FB0CE` |
+| CRC32 | `EAA42D1B` |
 
-#### EasyRun.exe · Windows v1.3.0
+#### EasyRun.exe · Windows v1.1.0
 
 | 校验项目 | 值 |
 | --- | --- |
 | 文件名 | `EasyRun.exe` |
-| 文件版本 / 产品版本 | `1.3.0.0` / `1.3.0.0` |
-| 文件大小 | `9622893` 字节（约 9.18 MB） |
-| 文件修改时间 | `2026-12-31 11:17:39`（UTC+8） |
-| MD5 | `AF8D1F654CA334D235F209F07F1B80AA` |
-| SHA-1 | `1D2D0D840CA2656F538F54894E157D3932FA29DD` |
-| SHA-256 | `F92F27EFFDA0378A583EEF3C35A691652BBC2DBCF15439321D2669D7318E53BA` |
-| CRC32 | `4818283A` |
+| 文件版本 / 产品版本 | `1.1.0.0` / `1.1.0.0` |
+| 文件大小 | `9621269` 字节（约 9.18 MB） |
+| 文件修改时间 | `2026-12-31 11:31:48`（UTC+8） |
+| MD5 | `FF588B689DCC412406880FEED491D6C3` |
+| SHA-1 | `85BCDFE111E11556B58106E82A86C890491AE637` |
+| SHA-256 | `0F7B02E4C467607C64401F9933403FB97D06D12978C835121E121CFC0AF361F4` |
+| CRC32 | `23DB04B0` |
 
 在 Windows PowerShell 中可这样计算（`MD5`、`SHA1`、`SHA256` 均可作为 `-Algorithm` 参数）：
 
@@ -289,7 +289,7 @@ EasyRun 本地服务（Python 标准库 http.server）
 EasyRun/
 ├── main.py                       启动入口
 ├── 启动.bat                      Windows 双击启动（自动寻找 Python 并打开浏览器）
-├── CHANGELOG.md                  版本更新日志（v1.3.0 启动公告与正版开源指引）
+├── CHANGELOG.md                  版本更新日志（v1.1.0 开源正版指引版）
 ├── DESIGN.md                     视觉系统、设计令牌、组件与无障碍约束
 ├── config.example.json           不含账号和凭据的配置模板（实际 config.json 不入库）
 ├── easyrun/
@@ -329,7 +329,7 @@ EasyRun/
 <details>
 <summary><b>Windows 双击后为什么弹出 UAC？提示未知发布者正常吗？</b></summary>
 
-v1.3.0 的 EXE 清单声明了 `requireAdministrator`，因此 Windows 会先请求管理员授权，这是为了让程序在提升权限后可靠地拉起浏览器。项目没有购买商业代码签名证书，所以 UAC 或 SmartScreen 可能显示未知发布者。请确认文件来自本仓库且哈希一致后，再自行决定是否运行；不需要时直接取消即可。
+v1.1.0 的 EXE 清单声明了 `requireAdministrator`，因此 Windows 会先请求管理员授权，这是为了让程序在提升权限后可靠地拉起浏览器。项目没有购买商业代码签名证书，所以 UAC 或 SmartScreen 可能显示未知发布者。请确认文件来自本仓库且哈希一致后，再自行决定是否运行；不需要时直接取消即可。
 
 </details>
 
@@ -362,7 +362,7 @@ APK 使用前台服务保持本地后端存活，并在确有任务执行时持�
 - 请遵守你所在学校的规章制度、平台服务条款及当地法律法规，**仅用于你本人有权使用的账号和场景**；请勿用于作弊、代跑、伪造记录或其他不当用途。
 - 高德地图能力为可选第三方服务，需自行申请 Key 并遵守高德开放平台协议；相关额度与费用由使用者自行承担。
 - 学校服务端规则、接口与文案可能随时变化，最终结果以服务端返回为准；本软件按“现状”提供，不对账号或服务端结果作保证。
-- 使用成品前请确认来源可信并核对哈希。当前 EXE 未做商业代码签名，SmartScreen 可能出现未签名提示；v1.3.0 启动时会请求 UAC 管理员权限。APK 使用自行签名的发布证书，不是应用商店或手机厂商签名。
+- 使用成品前请确认来源可信并核对哈希。当前 EXE 未做商业代码签名，SmartScreen 可能出现未签名提示；v1.1.0 启动时会请求 UAC 管理员权限。APK 使用自行签名的发布证书，不是应用商店或手机厂商签名。
 
 ---
 

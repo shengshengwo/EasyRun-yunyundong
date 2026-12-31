@@ -114,7 +114,7 @@ class AmapPlanner:
 
     def _request(self, url: str, key: str, secret: str, action: str = "路线"):
         request = urllib.request.Request(url, method="GET",
-            headers={"User-Agent": "EasyRun/1.3.0"})
+            headers={"User-Agent": "EasyRun/1.1.0"})
         try:
             with self._open(request, timeout=self.timeout) as response:
                 return response.read()
