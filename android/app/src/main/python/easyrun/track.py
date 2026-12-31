@@ -49,6 +49,108 @@ def validate_required_indices(indices: Sequence[int], checkpoint_count: int,
     return values
 
 
+def _distance_to_segment_m(point: Coordinate, start: Coordinate,
+                           end: Coordinate) -> tuple[float, float]:
+    """Return (distance, progress 0..1) from point to the planar segment start→end."""
+    lat0 = math.radians((start[1] + end[1] + point[1]) / 3.0)
+    lon_scale = 111320.0 * max(0.1, math.cos(lat0))
+    lat_scale = 111320.0
+    px, py = (point[0] - start[0]) * lon_scale, (point[1] - start[1]) * lat_scale
+    dx, dy = (end[0] - start[0]) * lon_scale, (end[1] - start[1]) * lat_scale
+    length_sq = dx * dx + dy * dy
+    if length_sq <= 1e-9:
+        return math.hypot(px, py), 0.0
+    progress = min(1.0, max(0.0, (px * dx + py * dy) / length_sq))
+    return math.hypot(px - progress * dx, py - progress * dy), progress
+
+
+def _collapse_adjacent_vertices(vertices: Sequence[Coordinate],
+                                tolerance_m: float = 0.01) -> list[Coordinate]:
+    compact: list[Coordinate] = []
+    for point in vertices:
+        if not compact or haversine_m(compact[-1], point) > tolerance_m:
+            compact.append(point)
+    if len(compact) > 1 and haversine_m(compact[-1], compact[0]) <= tolerance_m:
+        compact.pop()
+    return compact
+
+
+def snap_waypoints_to_checkpoints(waypoints: Sequence[Coordinate],
+                                  targets: Sequence[Coordinate]) -> tuple[Coordinate, ...]:
+    """Keep the user's route shape and make it pass required checkpoints.
+
+    Every required checkpoint is assigned to a distinct nearest waypoint
+    (minimum total displacement over all assignments, not a greedy pick), and
+    that waypoint is moved exactly onto the checkpoint. The vertex order and
+    count therefore stay unchanged whenever enough waypoints exist.
+
+    If there are fewer waypoints than checkpoints, the remaining checkpoints
+    are inserted on the nearest polygon edge instead of being appended at the
+    end. This keeps any unavoidable detour local instead of crossing the whole
+    route.
+    """
+    vertices = [(float(lon), float(lat)) for lon, lat in waypoints]
+    required = [(float(lon), float(lat)) for lon, lat in targets]
+    if not vertices or not required:
+        return tuple(vertices)
+
+    # State: used-checkpoint mask -> (total displacement metres, waypoint per checkpoint).
+    assignments: dict[int, tuple[float, list[int]]] = {0: (0.0, [-1] * len(required))}
+    for waypoint_index, waypoint in enumerate(vertices):
+        updated = dict(assignments)
+        for mask, (cost, mapping) in assignments.items():
+            for target_index, target in enumerate(required):
+                bit = 1 << target_index
+                if mask & bit:
+                    continue
+                new_mask = mask | bit
+                new_cost = cost + haversine_m(target, waypoint)
+                previous = updated.get(new_mask)
+                if previous is None or new_cost < previous[0] - 1e-9:
+                    new_mapping = list(mapping)
+                    new_mapping[target_index] = waypoint_index
+                    updated[new_mask] = (new_cost, new_mapping)
+        assignments = updated
+
+    # Prefer assigning as many checkpoints as possible; break ties by total movement.
+    _, (_, mapping) = min(assignments.items(),
+                          key=lambda item: (-item[0].bit_count(), item[1][0]))
+    adjusted = list(vertices)
+    remaining: list[Coordinate] = []
+    for target_index, waypoint_index in enumerate(mapping):
+        if waypoint_index >= 0:
+            adjusted[waypoint_index] = required[target_index]
+        else:
+            remaining.append(required[target_index])
+    compact = _collapse_adjacent_vertices(adjusted)
+    if not remaining:
+        return tuple(compact)
+
+    if len(compact) < 2:
+        compact.extend(remaining)
+        return tuple(compact)
+
+    # Only needed when the number of checkpoints exceeds the number of waypoints.
+    insertions: list[list[tuple[float, Coordinate]]] = [[] for _ in compact]
+    for target in remaining:
+        if any(haversine_m(target, vertex) <= 0.01 for vertex in compact):
+            continue
+        best_edge, best_distance, best_progress = 0, float("inf"), 0.0
+        for index, start in enumerate(compact):
+            end = compact[(index + 1) % len(compact)]
+            distance, progress = _distance_to_segment_m(target, start, end)
+            if distance < best_distance:
+                best_edge, best_distance, best_progress = index, distance, progress
+        insertions[best_edge].append((best_progress, target))
+
+    snapped: list[Coordinate] = []
+    for index, vertex in enumerate(compact):
+        snapped.append(vertex)
+        for _, target in sorted(insertions[index], key=lambda item: item[0]):
+            snapped.append(target)
+    return tuple(snapped)
+
+
 def _route_pattern(ordered: Sequence[Coordinate], route: str) -> list[Coordinate]:
     if route == "outback":
         return list(ordered) + list(ordered[-2::-1])

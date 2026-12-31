@@ -9,7 +9,7 @@ from easyrun.config import AppConfig, ConfigStore
 from easyrun.errors import ConfigError, ValidationError
 from easyrun.models import DeviceIdentity, JobStatus, RunJob, RunSettings, TaskCard
 from easyrun.runner import RunManager
-from easyrun.track import build_plan_cycle, haversine_m
+from easyrun.track import build_plan_cycle, haversine_m, select_required_indices, snap_waypoints_to_checkpoints
 
 
 WAYPOINTS = (
@@ -234,6 +234,84 @@ class CustomRoutePolicyTests(unittest.TestCase):
                     sum(item["marked"] == "Y" for item in payload["manageList"]), expected_yes)
                 for item in payload["manageList"]:
                     self.assertEqual(item["marked"] == "Y", item["index"] != "")
+
+    def test_snap_moves_nearest_waypoints_without_adding_vertices(self) -> None:
+        user_waypoints = (
+            (CHECKPOINTS[3][0] + 0.00012, CHECKPOINTS[3][1] - 0.00010),
+            (CHECKPOINTS[0][0] + 0.00010, CHECKPOINTS[0][1] + 0.00011),
+            (CHECKPOINTS[4][0] - 0.00013, CHECKPOINTS[4][1] + 0.00009),
+            (CHECKPOINTS[2][0] - 0.00009, CHECKPOINTS[2][1] - 0.00012),
+            (CHECKPOINTS[1][0] - 0.00011, CHECKPOINTS[1][1] + 0.00010),
+        )
+        snapped = snap_waypoints_to_checkpoints(user_waypoints, CHECKPOINTS)
+        self.assertEqual(len(snapped), len(user_waypoints))
+        self.assertEqual(set(snapped), set(CHECKPOINTS))
+        for target in CHECKPOINTS:
+            self.assertEqual(sum(haversine_m(target, point) < 0.01 for point in snapped), 1)
+
+    def test_snap_uses_distinct_waypoints_when_targets_share_a_favourite(self) -> None:
+        waypoints = ((116.3900, 39.9000), (116.3950, 39.9000))
+        targets = ((116.39001, 39.90001), (116.39002, 39.90002))
+        snapped = snap_waypoints_to_checkpoints(waypoints, targets)
+        self.assertEqual(len(snapped), 2)
+        self.assertEqual(set(snapped), set(targets))
+
+    def test_snap_with_fewer_waypoints_keeps_detour_local(self) -> None:
+        required = select_required_indices(len(CHECKPOINTS), 5)
+        targets = [CHECKPOINTS[index] for index in required]
+        snapped = snap_waypoints_to_checkpoints(WAYPOINTS, targets)
+        # Four waypoints snap in place; only the fifth checkpoint becomes an
+        # extra vertex, inserted on its nearest edge instead of appended last.
+        self.assertEqual(len(snapped), 5)
+        self.assertEqual(set(snapped), set(targets))
+        self.assertNotIn(WAYPOINTS[-1], snapped)
+        self.assertGreater(haversine_m(snapped[-1], snapped[0]), 10.0)
+
+    def test_manager_auto_fill_uses_snapped_waypoints_and_still_hits_every_target(self) -> None:
+        task = make_task()
+        device = DeviceIdentity("device-1", "Test Phone")
+        config = AppConfig(run=make_settings()).with_waypoints(
+            WAYPOINTS, source="local", include_checkpoints=True)
+        plan, note = RunManager._build_plan_for(
+            SimpleNamespace(amap=None), config, task, device, None)
+        self.assertIn("就近吸附", note)
+        self.assertEqual(plan.required_checkpoints, (0, 1, 2, 3, 4))
+        for index in plan.required_checkpoints:
+            checkpoint = CHECKPOINTS[index]
+            self.assertTrue(any(
+                haversine_m(checkpoint, (point.lon, point.lat)) < 0.01
+                for point in plan.points))
+        # The old append-all algorithm created nine vertices for this fixture.
+        # Snapping keeps the route compact: four snapped corners plus one
+        # locally inserted task checkpoint.
+        expected_vertices = snap_waypoints_to_checkpoints(
+            WAYPOINTS, [CHECKPOINTS[index] for index in plan.required_checkpoints])
+        self.assertEqual(len(expected_vertices), 5)
+        self.assertEqual(len(set(expected_vertices)), 5)
+
+    def test_amap_auto_fill_sends_snapped_vertices_to_walking_planner(self) -> None:
+        seen: list[tuple[tuple[float, float], ...]] = []
+
+        class FakeAmap:
+            def walking_cycle(self, ordered):
+                seen.append(tuple(ordered))
+                return list(ordered) + [ordered[0]]
+
+        task = make_task()
+        device = DeviceIdentity("device-1", "Test Phone")
+        config = AppConfig(run=make_settings()).with_waypoints(
+            WAYPOINTS, source="amap", include_checkpoints=True)
+        plan, note = RunManager._build_plan_for(
+            SimpleNamespace(amap=FakeAmap()), config, task, device, None)
+        required = select_required_indices(len(CHECKPOINTS), 5)
+        expected = list(snap_waypoints_to_checkpoints(
+            WAYPOINTS, [CHECKPOINTS[index] for index in required]))
+        self.assertEqual(seen, [tuple(expected)])
+        self.assertIn("就近吸附", note)
+        for index in plan.required_checkpoints:
+            checkpoint = CHECKPOINTS[index]
+            self.assertLess(min(
+                haversine_m(checkpoint, (point.lon, point.lat)) for point in plan.points), 0.01)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const EMPTY_IMAGE_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
@@ -476,9 +477,9 @@ function renderPlanSvg(svg, plan, { gradientId = 'routeGradient', withRunner = t
   const gradient = svgElement('linearGradient', {
     id: gradientId, x1: '0%', y1: '0%', x2: '100%', y2: '100%',
   });
-  gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': '#0a84ff' }));
-  gradient.appendChild(svgElement('stop', { offset: '54%', 'stop-color': '#168cff' }));
-  gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': '#30b0c7' }));
+  gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': '#1f5fcc' }));
+  gradient.appendChild(svgElement('stop', { offset: '54%', 'stop-color': '#117e91' }));
+  gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': '#167a57' }));
   defs.appendChild(gradient);
   svg.appendChild(defs);
 
@@ -647,7 +648,7 @@ function renderProgress() {
   const job = state.job;
   if (!job) {
     card.dataset.state = 'idle';
-    setOutput('progressEyebrow', 'TASK STATUS');
+    setOutput('progressEyebrow', '任务状态');
     setOutput('progressTitle', '等待开始');
     setOutput('progressCount', '0 / 0');
     $('progressBar').style.width = '0%';
@@ -669,28 +670,28 @@ function renderProgress() {
     const source = job.sourceRecordId ? `来源记录 ${job.sourceRecordId}` : '历史记录';
     if (job.status === 'running') {
       card.dataset.state = 'running';
-      setOutput('progressEyebrow', 'REPLAYING');
+      setOutput('progressEyebrow', '正在复现');
       setOutput('progressTitle', STAGE_LABELS[job.stage] || '正在复现');
       setOutput('progressCount', `${replayDone} / ${replayTotal}`);
       $('progressBar').style.width = `${replayTotal ? Math.max(4, Math.min(100, (replayDone / replayTotal) * 100)) : job.stage === 'finish' ? 88 : 6}%`;
       setOutput('progressMessage', `${source} · ${job.message || '正在按原始轨迹复现…'}`);
     } else if (job.status === 'succeeded') {
       card.dataset.state = 'succeeded';
-      setOutput('progressEyebrow', 'REPLAYED');
+      setOutput('progressEyebrow', '复现已完成');
       setOutput('progressTitle', '复现已完成');
       setOutput('progressCount', `${replayTotal} / ${replayTotal}`);
       $('progressBar').style.width = '100%';
       setOutput('progressMessage', `${source}${record} · ${job.message || '复现完成'}`);
     } else if (job.status === 'unqualified') {
       card.dataset.state = 'failed';
-      setOutput('progressEyebrow', 'REPLAY · NOT QUALIFIED');
+      setOutput('progressEyebrow', '复现未合格');
       setOutput('progressTitle', '复现结果未合格');
       setOutput('progressCount', `${replayTotal} / ${replayTotal}`);
       $('progressBar').style.width = '100%';
       setOutput('progressMessage', `${source}${record} · ${job.message || '服务端判定未合格'}`);
     } else {
       card.dataset.state = 'failed';
-      setOutput('progressEyebrow', 'REPLAY NEEDS ATTENTION');
+      setOutput('progressEyebrow', '复现需处理');
       setOutput('progressTitle', '复现未完成');
       setOutput('progressCount', `${replayDone} / ${replayTotal}`);
       $('progressBar').style.width = `${replayTotal ? Math.max(3, Math.min(100, (replayDone / replayTotal) * 100)) : 12}%`;
@@ -703,7 +704,7 @@ function renderProgress() {
   coerce: {
     if (job.status === 'running') {
       card.dataset.state = 'running';
-      setOutput('progressEyebrow', 'RUNNING');
+      setOutput('progressEyebrow', '正在跑步');
       setOutput('progressTitle', STAGE_LABELS[job.stage] || '执行中');
       setOutput('progressCount', `${uploaded} / ${total}`);
       $('progressBar').style.width = `${total ? Math.min(100, (uploaded / total) * 100) : job.stage === 'finish' ? 86 : 6}%`;
@@ -712,7 +713,7 @@ function renderProgress() {
     }
     if (job.status === 'succeeded') {
       card.dataset.state = 'succeeded';
-      setOutput('progressEyebrow', 'COMPLETED');
+      setOutput('progressEyebrow', '已完成');
       setOutput('progressTitle', '本轮已完成');
       setOutput('progressCount', `${total} / ${total}`);
       $('progressBar').style.width = '100%';
@@ -722,7 +723,7 @@ function renderProgress() {
     }
     if (job.status === 'unqualified') {
       card.dataset.state = 'failed';
-      setOutput('progressEyebrow', 'NOT QUALIFIED');
+      setOutput('progressEyebrow', '未合格');
       setOutput('progressTitle', '本次未合格');
       setOutput('progressCount', `${total} / ${total}`);
       $('progressBar').style.width = '100%';
@@ -732,7 +733,7 @@ function renderProgress() {
     }
     if (job.status === 'failed') {
       card.dataset.state = 'failed';
-      setOutput('progressEyebrow', 'NEEDS ATTENTION');
+      setOutput('progressEyebrow', '需要处理');
       setOutput('progressTitle', '执行未完成');
       setOutput('progressCount', `${uploaded} / ${total}`);
       $('progressBar').style.width = `${total ? Math.max(3, Math.min(100, (uploaded / total) * 100)) : 12}%`;
@@ -740,7 +741,7 @@ function renderProgress() {
       break coerce;
     }
     card.dataset.state = 'idle';
-    setOutput('progressEyebrow', 'TASK STATUS');
+    setOutput('progressEyebrow', '任务状态');
     setOutput('progressTitle', '等待开始');
     setOutput('progressCount', `0 / ${total}`);
     $('progressBar').style.width = '0%';
@@ -796,7 +797,7 @@ function renderSettingsBadges() {
     ? (config.amapSecretConfigured
       ? 'Key 与安全密钥已保存在本机且不回显；保存后会加载高德地图并按规则生成数字签名。'
       : 'Key 已保存；如果高德控制台开启了数字签名，还必须填写安全密钥。')
-    : '未配置时右侧地图不会加载；请填写高德「Web服务」Key。';
+    : '未配置时高德真实路网不可用，本地规划使用离线坐标示意；请填写高德「Web服务」Key。';
 }
 
 function renderRouteManaged() {
@@ -818,17 +819,17 @@ function renderRouteManaged() {
     } else {
       summary.textContent = `高德步行 · ${settings.marks} 个任务打卡点`;
       note.textContent = waypoints.length
-        ? `地图选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入`
+        ? `地图选点：${waypoints.length} 个自定义途经点 · 任务必踩点就近吸附`
         : (custom.length ? `自定义顺序：${order}` : '自动选点 · 在「定制路线」地图上点击添加途经点');
     }
   } else if (config.routeSource === 'local') {
     if (waypoints.length && !includeCheckpoints) {
       summary.textContent = '免费本地规划 · 纯自定义路线';
-      note.textContent = `本地选点：${waypoints.length} 个自定义途经点 · 仅按手选点闭合 · 不强制任务打卡 · 零高德调用`;
+      note.textContent = `本地选点：${waypoints.length} 个自定义途经点 · 仅按手选点闭合 · 不强制任务打卡 · 路线本地计算`;
     } else {
       summary.textContent = `免费本地规划 · ${settings.marks} 个任务打卡点`;
       note.textContent = waypoints.length
-        ? `本地选点：${waypoints.length} 个自定义途经点 · 任务必踩点自动接入 · 零高德调用`
+        ? `本地选点：${waypoints.length} 个自定义途经点 · 任务必踩点就近吸附 · 路线本地计算`
         : '免费本地规划 · 在「定制路线」地图上点击添加途经点';
     }
   } else {
@@ -1426,7 +1427,12 @@ function renderSchoolPicker() {
     }
     const check = document.createElement('span');
     check.className = 'school-check';
-    check.textContent = '✓';
+    const checkIcon = svgElement('svg', {
+      viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.6',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    });
+    checkIcon.appendChild(svgElement('path', { d: 'm5 12.5 4.3 4.3L19 7' }));
+    check.appendChild(checkIcon);
     tags.appendChild(check);
     row.append(monogram, main, tags);
     row.addEventListener('click', () => { void selectSchool(school, row); });
@@ -1443,16 +1449,21 @@ async function openSchoolPicker() {
   $('schoolPickerBackdrop').hidden = false;
   $('schoolPicker').classList.add('open');
   $('schoolPicker').setAttribute('aria-hidden', 'false');
+  $('settingsSheet').inert = true;
   renderSchoolPicker();
   window.setTimeout(() => $('schoolSearch').focus(), 180);
   if (!state.schoolsLoaded) await loadSchoolCatalog();
 }
 
-function closeSchoolPicker() {
+function closeSchoolPicker({ restoreFocus = true } = {}) {
+  const wasOpen = $('schoolPicker').classList.contains('open');
   $('schoolPicker').classList.remove('open');
   $('schoolPicker').setAttribute('aria-hidden', 'true');
+  $('settingsSheet').inert = false;
   window.setTimeout(() => {
-    if (!$('schoolPicker').classList.contains('open')) $('schoolPickerBackdrop').hidden = true;
+    if ($('schoolPicker').classList.contains('open')) return;
+    $('schoolPickerBackdrop').hidden = true;
+    if (wasOpen && restoreFocus && state.activePage === 'settings') $('schoolSelector').focus();
   }, 250);
 }
 
@@ -1482,7 +1493,7 @@ async function selectSchool(school, button) {
     } else {
       toast(`当前已是「${data.school.name}」`, 'info');
     }
-    closeSchoolPicker();
+    closeSchoolPicker({ restoreFocus: false });
     renderAll();
     if (data.changed) {
       window.setTimeout(() => {
@@ -1551,6 +1562,8 @@ function activatePage(page) {
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
+  const main = document.querySelector('main.page');
+  if (main) main.inert = page !== 'run' && !!OVERLAY_IDS[page];
   if (page !== 'run' && OVERLAY_IDS[page]) {
     const sheet = $(OVERLAY_IDS[page]);
     sheet.classList.add('open');
@@ -1573,11 +1586,19 @@ function openSettings() {
 }
 
 function closeSettings() {
+  const sheet = $('settingsSheet');
+  const restoreFocus = sheet.contains(document.activeElement) || $('schoolPicker').contains(document.activeElement);
   closeSchoolPicker();
   const back = state.settingsReturnPage && state.settingsReturnPage !== 'settings'
     ? state.settingsReturnPage : 'run';
   state.settingsReturnPage = 'run';
   activatePage(back);
+  if (restoreFocus) {
+    window.requestAnimationFrame(() => {
+      const target = back === 'run' ? $('openSettings') : document.querySelector(`.side-item[data-page="${back}"]`);
+      if (target) target.focus();
+    });
+  }
   if (back === 'customroute') {
     resetCustomDesign();
     renderCustomRoutePage();
@@ -1849,7 +1870,13 @@ async function ensureCustomMap(force = false) {
       image: '', center: null, loading: false, fingerprint: '',
       error: error.message || '高德地图加载失败',
     });
-    if (state.activePage === 'customroute') toast(`高德地图加载失败：${map.error}`, 'error', 4800);
+    if (state.activePage === 'customroute') {
+      if (state.customDesign && state.customDesign.source === 'local') {
+        toast(`静态底图暂不可用，已切换为离线坐标示意：${map.error}`, 'info', 4800);
+      } else {
+        toast(`高德地图加载失败：${map.error}`, 'error', 4800);
+      }
+    }
   }
   if (state.activePage === 'customroute') renderCustomRoutePage();
 }
@@ -1920,7 +1947,7 @@ function renderCustomRouteOverlay(task, plan, design, view) {
     }
     const title = svgElement('title');
     title.textContent = `任务打卡点 ${index + 1}${isRequired
-      ? '（必踩，自动接入路线）'
+      ? '（必踩，已吸附到最近途经点）'
       : (enforceCheckpoints ? '' : '（仅作参考，不强制经过）')}`;
     group.appendChild(title);
     svg.appendChild(group);
@@ -1957,6 +1984,7 @@ function renderCustomRoutePage() {
   const busy = running || state.customSaving || state.customResetting;
   const localMode = design.source !== 'amap';
   const localView = localMapView(task);
+  const localBasemapReady = localMode && !!localView && !!config.amapKeyConfigured && customMapReady();
   const savedSource = config.routeSource === 'amap' ? 'amap' : 'local';
   const hasSavedRoute = (config.routeSource === 'local' || config.routeSource === 'amap')
     && Array.isArray(config.customRoutePoints) && config.customRoutePoints.length >= 2;
@@ -1971,12 +1999,14 @@ function renderCustomRoutePage() {
   includeSwitch.disabled = busy;
   $('customCheckpointPolicy').classList.toggle('enabled', includeCheckpoints);
   $('customCheckpointPolicyHint').textContent = includeCheckpoints
-    ? '已开启：会把当前任务所需的打卡点补进路线并保证经过，路线可能偏离你手选的形状，用于提高达标概率。'
+    ? '已开启：把离任务点最近的已选途经点吸附到任务点，尽量保持你画出的形状；途经点不足时才会在最近路段补入任务点。'
     : (defaultActive
       ? '关闭（默认）：当前仍是系统默认路线；应用自定义路线后只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响合格判定。'
       : '关闭（默认）：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。');
   $('customLegendTaskLabel').textContent = includeCheckpoints || defaultActive
     ? '任务必踩点' : '任务打卡点（参考）';
+  $('customLegendWayLabel').textContent = applied && includeCheckpoints
+    ? '原途经点 · 已吸附' : '自定义途经点';
 
   document.querySelectorAll('#customRouteSource [data-custom-source]').forEach((button) => {
     const active = button.dataset.customSource === design.source;
@@ -1986,13 +2016,33 @@ function renderCustomRoutePage() {
   });
   $('customAmapCredentials').hidden = localMode;
   $('customLocalBlock').hidden = !localMode;
-  $('customMapTitle').textContent = localMode ? '本地坐标地图选点' : '高德真实路网地图选点';
+  $('customMapTitle').textContent = localMode
+    ? (localBasemapReady ? '本地坐标地图选点 · 静态底图'
+      : (config.amapKeyConfigured && map.loading ? '本地坐标地图选点 · 正在加载底图' : '本地坐标地图选点 · 离线示意'))
+    : '高德真实路网地图选点';
+  if (localMode) {
+    let localNote;
+    if (!config.amapKeyConfigured) {
+      localNote = '未配置高德 Key：右侧使用内置离线坐标示意，不请求任何外部地图接口。直接点击地图添加途经点，默认严格按点击顺序连接并闭合回首点；路线由本地几何计算，不保证贴合真实道路。';
+    } else if (localBasemapReady) {
+      localNote = '已加载高德静态地图作为选点底图，方便对照真实街区。底图请求会消耗少量静态地图额度；路线仍由本地几何计算，不保证贴合真实道路。直接点击地图添加途经点。';
+    } else if (map.loading) {
+      localNote = '正在加载高德静态底图，期间先显示离线坐标示意，仍可直接点击地图添加途经点；路线始终由本地几何计算。';
+    } else if (map.error) {
+      localNote = `高德静态底图暂不可用（${map.error}），当前使用离线坐标示意。本地选点与路线计算不受影响。`;
+    } else {
+      localNote = '已配置高德 Web 服务 Key，将自动加载真实静态地图作为选点底图；底图请求会消耗少量静态地图额度，路线仍由本地几何计算。';
+    }
+    $('customLocalDescription').textContent = localNote;
+  }
   $('customLegendRouteText').textContent = localMode ? '本地规划路线' : '高德步行路线';
   $('customMapFootHint').textContent = localMode
-    ? '点击地图空白处添加一个途经点；数量不限，可随时移除或撤销。免费本地规划无需任何 Key、不调用任何高德接口；轨迹为本地几何路线，不保证贴合真实道路。'
+    ? (config.amapKeyConfigured
+      ? '点击地图空白处添加一个途经点；数量不限，可随时移除或撤销。路线由本地几何计算，不保证贴合真实道路；已配置 Key 时仅静态底图会请求高德服务。'
+      : '点击地图空白处添加一个途经点；数量不限，可随时移除或撤销。未配置 Key 时完全离线计算，不请求任何高德接口；轨迹为本地几何路线，不保证贴合真实道路。')
     : '点击地图空白处添加一个途经点；数量不限，但点越多首次生成高德路线时逐段消耗的步行规划调用越多。相同路段会复用缓存，失败时保留原路线与旧计划。';
   $('customMapFootHint').textContent += includeCheckpoints
-    ? ' 当前已开启任务点自动补齐，生成时会额外接入任务打卡点。'
+    ? ' 当前已开启任务点就近吸附，生成时会把最近的已选途经点吸附到任务点。'
     : ' 当前为纯自定义：只使用你添加的途经点并闭合回首点。';
 
   const appliedBadge = $('customRouteAppliedBadge');
@@ -2043,20 +2093,28 @@ function renderCustomRoutePage() {
   mapWindow.dataset.source = design.source;
   if (localMode && localView) {
     mapWindow.dataset.state = 'ready';
-    image.hidden = true;
-    image.removeAttribute('src');
+    mapWindow.dataset.basemap = localBasemapReady ? 'amap' : (config.amapKeyConfigured && map.loading ? 'loading' : 'schematic');
+    if (localBasemapReady) {
+      image.hidden = false;
+      if (image.getAttribute('src') !== map.image) image.src = map.image;
+    } else {
+      image.hidden = true;
+      image.src = EMPTY_IMAGE_SRC;
+    }
     empty.hidden = true;
     renderCustomRouteOverlay(task, state.plan, design, localView);
   } else if (!localMode && customMapReady()) {
     mapWindow.dataset.state = 'ready';
+    mapWindow.dataset.basemap = 'amap';
     image.hidden = false;
     if (image.getAttribute('src') !== map.image) image.src = map.image;
     empty.hidden = true;
     renderCustomRouteOverlay(task, state.plan, design, map);
   } else {
     mapWindow.dataset.state = localMode ? 'empty' : (map.loading ? 'loading' : (map.error ? 'error' : 'empty'));
+    mapWindow.dataset.basemap = 'schematic';
     image.hidden = true;
-    image.removeAttribute('src');
+    image.src = EMPTY_IMAGE_SRC;
     $('customRouteSvg').replaceChildren();
     empty.hidden = false;
     if (localMode) {
@@ -2114,7 +2172,7 @@ function renderCustomRoutePage() {
     const checkpointSummary = defaultActive
       ? `${required}（系统默认自动接入）`
       : (enforced
-        ? `${required}（${localMode ? '自动接入本地路线' : '自动接入步行路线'}）`
+      ? `${required}（已吸附到最近途经点）`
         : '不强制经过（仅作参考）');
     const policyWarning = enforced ? '' : `
       <div class="custom-policy-note">
@@ -2145,7 +2203,7 @@ function openCustomRoutePage() {
   activatePage('customroute');
   renderSettingsBadges();
   renderCustomRoutePage();
-  if (state.customDesign.source === 'amap') void ensureCustomMap();
+  if (state.config && state.config.amapKeyConfigured) void ensureCustomMap();
 }
 
 function addCustomWaypoint(event) {
@@ -2262,10 +2320,10 @@ async function applyCustomRoute() {
     applyControls();
     renderAll();
     const policyNote = includeTaskCheckpoints
-      ? '已自动补齐任务打卡点'
+      ? '任务点已就近吸附到最近途经点'
       : '纯自定义闭合，不强制打卡';
     toast(source === 'local'
-      ? `已应用本地路线：${waypoints.length} 个点，${policyNote}；未调用高德接口`
+      ? `已应用本地路线：${waypoints.length} 个点，${policyNote}；路线由本地计算`
       : `已应用高德路线：${waypoints.length} 个点，${policyNote}`, 'success', 3800);
   } catch (error) {
     const label = source === 'local' ? '本地' : '高德';
@@ -2368,10 +2426,10 @@ function renderLocalHistory() {
     return `<tr>
       <td><input type="checkbox" class="history-check" data-id="${esc(record.id)}" aria-label="选择记录用于对比" ${state.selectedHistory.has(record.id) ? 'checked' : ''}></td>
       <td>${esc(timeText)}</td>
-      <td><strong>${esc(record.account || '--')}</strong><br><small style="color:var(--ink-3)">${esc(record.taskName || '')}</small></td>
-      <td>${esc(record.distanceKm)} km / ${esc(formatDuration(record.durationS || 0))}<br><small style="color:var(--ink-3)">${genderLabel} · 配速 ${esc(record.pace)} · 任务点 ${esc(record.marks)} 个</small></td>
+      <td><strong class="cell-primary">${esc(record.account || '--')}</strong><small class="cell-note">${esc(record.taskName || '')}</small></td>
+      <td>${esc(record.distanceKm)} km / ${esc(formatDuration(record.durationS || 0))}<small class="cell-note">${genderLabel} · 配速 ${esc(record.pace)} · 任务点 ${esc(record.marks)} 个</small></td>
       <td><span class="result-pill ${result.tone}">${result.text}</span></td>
-      <td style="max-width:220px">${esc(record.message || '')}</td>
+      <td class="message-cell">${esc(record.message || '')}</td>
       <td><div class="table-actions"><button class="mini-btn" data-history-apply="${esc(record.id)}">复用参数</button></div></td>
     </tr>`;
   }).join('');
@@ -2400,7 +2458,7 @@ function compareSelectedHistory() {
   const labels = [['距离 km', 'distanceKm'], ['总时长 秒', 'durationS'], ['配速 min/km', 'pace'], ['打卡点', 'marks']];
   const cell = (label, key) => `<div><small>${label}</small><strong>${esc(a[key])} → ${esc(b[key])}　Δ ${round(Number(b[key]) - Number(a[key]), 2)}</strong></div>`;
   const box = $('compareResult');
-  box.innerHTML = `<h3>记录对比 <small style="font-weight:400;color:var(--ink-3)">A（较新）→ B</small></h3><div class="compare-grid">
+  box.innerHTML = `<h2>记录对比 <small>A（较新）→ B</small></h2><div class="compare-grid">
     ${labels.map(([label, key]) => cell(label, key)).join('')}
     <div><small>标准</small><strong>${a.gender === 'female' ? '女生' : '男生'} → ${b.gender === 'female' ? '女生' : '男生'}</strong></div>
     <div><small>结果</small><strong>${recordResult(a).text} → ${recordResult(b).text}</strong></div>
@@ -2568,8 +2626,8 @@ function renderReplayMap(points) {
   windowEl.dataset.state = 'ready';
   const defs = svgElement('defs');
   const gradient = svgElement('linearGradient', { id: 'replayGradient', x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
-  gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': '#0a84ff' }));
-  gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': '#30b0c7' }));
+  gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': '#1f5fcc' }));
+  gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': '#167a57' }));
   defs.appendChild(gradient);
   svg.appendChild(defs);
   svg.appendChild(svgElement('path', { d: projection.path, class: 'route-shadow' }));
@@ -2770,7 +2828,7 @@ function renderScheduleStatus() {
   const lastMap = { triggered: '已触发', skipped_qualified: '当天已合格，跳过', busy: '已有任务，跳过', failed: '触发失败', disabled: '未启用' };
   setOutput('scheduleEnabledBadge', enabled ? '已启用' : '未启用');
   $('scheduleEnabledBadge').classList.toggle('neutral', !enabled);
-  $('scheduleStatus').innerHTML = `<div class="sheet-section-head"><h3>运行状态</h3><span class="live-label"><span></span>程序内调度</span></div>
+$('scheduleStatus').innerHTML = `<div class="sheet-section-head"><h2>运行状态</h2><span class="live-label"><span></span>程序内调度</span></div>
     <div class="status-row"><span>当前状态</span><strong>${enabled ? '已启用' : '未启用'}</strong></div>
     <div class="status-row"><span>执行时间</span><strong>${esc(time)}</strong></div>
     <div class="status-row"><span>生效星期</span><strong>周${days.split(',').map((d) => dayNames[d] || d).join('、周')}</strong></div>
@@ -2937,6 +2995,21 @@ function bindSettings() {
   $('closeSchoolPicker').addEventListener('click', closeSchoolPicker);
   $('schoolPickerBackdrop').addEventListener('click', closeSchoolPicker);
   $('schoolSearch').addEventListener('input', renderSchoolPicker);
+  $('schoolPicker').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = [...$('schoolPicker').querySelectorAll('button:not(:disabled), input:not(:disabled)')]
+      .filter((node) => node.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   document.querySelectorAll('#genderSegmented button').forEach((button) => {
     button.addEventListener('click', () => { void setGender(button.dataset.gender); });
   });
@@ -2978,7 +3051,7 @@ function bindSettings() {
       state.customError = '';
       markCustomDirty();
       renderCustomRoutePage();
-      if (source === 'amap' && state.config && state.config.amapKeyConfigured) {
+      if (state.config && state.config.amapKeyConfigured) {
         void ensureCustomMap();
       }
     });

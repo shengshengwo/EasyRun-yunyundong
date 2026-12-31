@@ -14,7 +14,8 @@ from .models import JobStatus, RunJob, RunPlan, new_id, now_iso
 from .protocol.client import EasyRunClient
 from .run_history import RunHistoryService
 from .rules import evaluate_requirements
-from .track import (build_plan, build_plan_amap, build_plan_cycle, haversine_m, select_required_indices,
+from .track import (build_plan, build_plan_amap, build_plan_cycle, haversine_m,
+                    select_required_indices, snap_waypoints_to_checkpoints,
                     validate_required_indices)
 
 
@@ -250,11 +251,8 @@ class RunManager:
             ordered = list(waypoints)
             if include_checkpoints:
                 required = select_required_indices(len(task.checkpoints), config.run.marks)
-                for index in required:
-                    checkpoint = task.checkpoints[index]
-                    if min(haversine_m(checkpoint, point) for point in waypoints) > 8.0:
-                        if all(haversine_m(checkpoint, point) > 0.5 for point in ordered):
-                            ordered.append(checkpoint)
+                targets = [task.checkpoints[index] for index in required]
+                ordered = list(snap_waypoints_to_checkpoints(waypoints, targets))
             if config.route_source == "local":
                 cycle: list[tuple[float, float]] = []
                 for point in ordered:
@@ -267,7 +265,7 @@ class RunManager:
                     cycle.append(cycle[0])
                 plan = build_plan_cycle(config.run, task, device, cycle,
                                         enforce_checkpoints=include_checkpoints)
-                note = (f"本地免费选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐"
+                note = (f"本地免费选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐（就近吸附）"
                         if include_checkpoints else
                         f"本地纯自定义 · {len(waypoints)} 个自定义点 · 仅按手选点闭合")
             else:
@@ -276,7 +274,7 @@ class RunManager:
                 cycle = self.amap.walking_cycle(ordered)
                 plan = build_plan_amap(config.run, task, device, cycle,
                                        enforce_checkpoints=include_checkpoints)
-                note = (f"高德地图选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐"
+                note = (f"高德地图选点 · {len(waypoints)} 个自定义点 · 任务打卡点自动补齐（就近吸附）"
                         if include_checkpoints else
                         f"高德纯自定义 · {len(waypoints)} 个自定义点 · 仅按手选点闭合")
         elif config.route_source == "amap":

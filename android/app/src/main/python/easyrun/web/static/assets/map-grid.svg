@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#6d887e" stroke-opacity=".22" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="520" fill="#e8ede5"/>
+  <g fill="none" stroke="#d1dbd0" stroke-width="1.5" stroke-linecap="round">
+    <path d="M-40 96C56 34 186 26 242 88s24 136-46 172-182-4-232 30"/>
+    <path d="M-52 78C52 4 204 -2 270 74s30 158-48 204-196 8-254 42"/>
+    <path d="M-64 56C46-26 228-28 302 60s32 180-52 234-208 18-282 50"/>
+    <path d="M-42 282C48 238 144 252 168 316s-28 112-106 128-126 26-156 64"/>
+    <path d="M832 22C750 42 688 100 698 164s92 102 166 112"/>
+    <path d="M858 0C750 22 660 92 674 176s112 126 200 138"/>
+    <path d="M878-22C748 0 634 82 650 188s130 148 250 160"/>
+    <path d="M860 318c-82 8-142 54-130 110s90 72 142 92"/>
+    <path d="M852 282c-102 8-176 68-160 142s112 98 186 112"/>
+  </g>
+  <rect width="800" height="520" fill="url(#grid)"/>
+  <path d="M400 0v520M0 260h800" fill="none" stroke="#6d887e" stroke-opacity=".28" stroke-width="1.2"/>
+  <g fill="none" stroke="#7b968b" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round">
+    <path d="M400 248v24M388 260h24"/>
+  </g>
+</svg>
