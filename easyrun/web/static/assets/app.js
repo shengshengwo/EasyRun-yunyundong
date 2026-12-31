@@ -92,6 +92,7 @@ const state = {
   replayDetailError: '',
   replayStarting: false,
   settingsReturnPage: 'run',
+  noticeOpen: false,
 };
 
 let saveChain = Promise.resolve();
@@ -137,6 +138,64 @@ function toast(message, tone = 'info', duration = 3000) {
     item.classList.add('leaving');
     window.setTimeout(() => item.remove(), 260);
   }, duration);
+}
+
+function setNoticeBackgroundInert(inert) {
+  const topbar = document.querySelector('.topbar');
+  const appBody = document.querySelector('.app-body');
+  if (topbar) topbar.inert = inert;
+  if (appBody) appBody.inert = inert;
+}
+
+function openNotice() {
+  const dialog = $('noticeDialog');
+  const backdrop = $('noticeBackdrop');
+  if (!dialog || !backdrop) return;
+  state.noticeOpen = true;
+  backdrop.classList.add('open');
+  dialog.classList.add('open');
+  dialog.setAttribute('aria-hidden', 'false');
+  setNoticeBackgroundInert(true);
+  const focusConfirm = () => {
+    if (state.noticeOpen) $('noticeConfirm').focus({ preventScroll: true });
+  };
+  focusConfirm();
+  window.requestAnimationFrame(focusConfirm);
+  window.setTimeout(focusConfirm, 60);
+}
+
+function closeNotice() {
+  const dialog = $('noticeDialog');
+  const backdrop = $('noticeBackdrop');
+  if (!dialog || !state.noticeOpen) return;
+  state.noticeOpen = false;
+  dialog.classList.remove('open');
+  backdrop.classList.remove('open');
+  dialog.setAttribute('aria-hidden', 'true');
+  setNoticeBackgroundInert(false);
+  const main = document.querySelector('main.page');
+  if (main) main.focus({ preventScroll: true });
+}
+
+function bindNotice() {
+  $('noticeConfirm').addEventListener('click', closeNotice);
+  $('dismissNotice').addEventListener('click', closeNotice);
+  $('noticeBackdrop').addEventListener('click', closeNotice);
+  $('noticeDialog').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = [...$('noticeDialog').querySelectorAll('a[href], button:not(:disabled)')]
+      .filter((node) => node.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 function setSync(tone, text) {
@@ -3067,7 +3126,8 @@ function bindSettings() {
   $('accountSchool').addEventListener('focus', populateAccountSchools, { once: true });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if ($('schoolPicker').classList.contains('open')) closeSchoolPicker();
+    if (state.noticeOpen) closeNotice();
+    else if ($('schoolPicker').classList.contains('open')) closeSchoolPicker();
     else if (state.logExpanded) setLogExpanded(false);
     else if (state.activePage !== 'run') closeSettings();
   });
@@ -3076,6 +3136,8 @@ function bindSettings() {
 async function init() {
   bindControls();
   bindSettings();
+  bindNotice();
+  openNotice();
   void loadSchoolCatalog();
   try {
     const data = await apiRequest('/api/state');
