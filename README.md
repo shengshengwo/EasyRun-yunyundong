@@ -43,12 +43,6 @@
 | ![定时刷界面](docs/screenshot-schedule.png) | ![定制路线界面](docs/screenshot-route.png) |
 | 固定时刻／时间范围随机一次，历史成绩可多选且连续不重复 | 本地免费规划或可选高德路网，途经点数量不限、可撤销与恢复默认 |
 
-<p align="center">
-  <img src="docs/run-icon.png" alt="EasyRun 前倾火柴人跑步入口图标" width="420">
-  <br>
-  <sub>前倾奔跑的火柴人 · 已用于侧栏“跑步”入口</sub>
-</p>
-
 ---
 
 ## 🔥 核心功能
