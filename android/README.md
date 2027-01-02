@@ -14,9 +14,10 @@
 ## 发布版参数
 
 - 应用包名：`com.easyrun.app`；`minSdk 24`（Android 7.0），`targetSdk 36`。
-- 当前版本：`versionCode 9` / `versionName 1.1.0`（启动公告：开源免费、请勿付费购买，并附 GitHub 开源仓库地址；包含新版工作台、任务点就近吸附与本地静态底图）。内部构建号保持递增，便于已安装测试包的设备直接覆盖升级。
+- 当前源码与成品版本：`versionCode 9` / `versionName 1.1.0`（按维护者明确指示从 1.0.0 升级；当前成品已包含本地人脸照片池、刷脸跑协议、真实用时节奏、学校历史快照、批量队列、逐账号照片/设备隔离与 Android 系统图片选择器回调）。**之后源码新增了定时刷并已同步到 Android 内嵌副本，但尚未重新构建 APK，当前成品不含定时刷。** `versionCode` 保持不变以保留既有安装的升级路径；任何版本号变更都须先经维护者明确同意。
 - 原生架构：`arm64-v8a`（真机）与 `x86_64`（模拟器）；内嵌 CPython 3.12，不使用 32 位 ABI。
-- 依赖：Android Gradle Plugin `9.5.3`、Chaquopy `17.2.0`、Gradle `9.9.x`、JDK 17、Android SDK Platform 36 与 Build-Tools 36.1.0。
+- 依赖：Android Gradle Plugin `9.5.3`、Chaquopy `17.2.0`、Gradle `9.9.x`、JDK 17 及以上（2027-01-02 构建使用 JDK 25.0.5.1 成功）、Android SDK Platform 36 与 Build-Tools 36.1.0。
+- 图片选择：WebView 通过 `onShowFileChooser` 打开系统文件选择器，可多选 JPG / PNG；使用 Storage Access Framework，不申请存储或相机权限。选择结果只交给当前页面的本地上传接口，取消选择会释放回调。
 - 发布证书：`CN=EasyRun, OU=EasyRun, O=EasyRun, L=Local, ST=Local, C=CN`，RSA 3072，APK Signature Scheme V2/V3。
 
 ## 同步后端副本
@@ -44,6 +45,8 @@ gradle assembleRelease
 ```
 
 配置了签名目录时，签名成品在 `app\build\outputs\apk\release\app-release.apk`；没有配置时只能得到未签名包，不能直接覆盖安装。升级版本时必须继续使用同一 `easyrun-release.jks` 并递增 `versionCode`，否则手机会拒绝覆盖安装。
+
+**本次成品（2027-01-02 较早构建）**：已按上述配置成功构建并签名，工作区根目录 `EasyRun.apk`、`apk版本/EasyRun.apk` 与上一级 `dist/EasyRun.apk` 是同一文件副本；最终包通过 V2/V3 签名、zipalign、版本/ABI/权限和内嵌 44 个源码/静态文件逐字节校验。构建时发现并修正了 `MainActivity` 中 `FileChooserParams` 的错误顶层导入，现使用正确的 `WebChromeClient.FileChooserParams`，并已加入离线回归。当前环境没有连接真机或运行模拟器，实际安装与启动仍待设备确认；此后源码新增的定时刷不在该 APK 中，需维护者明确要求后统一重打包。
 
 > Windows 下如果 Gradle/Android 构建因系统临时目录权限报错，可把 `TMP`/`TEMP` 指向可写目录，并用 `-Dorg.gradle.jvmargs="-Djava.io.tmpdir=..."` 启动 Gradle。之前构建产生的 `.gradle/`、`build/`、`app/build/`、`local.properties` 和 `*.apk` 都不会被 Git 跟踪。
 

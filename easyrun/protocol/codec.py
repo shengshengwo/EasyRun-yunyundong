@@ -15,11 +15,28 @@ CIPHER_KEY = (
     "TIUeXoLpYzgk5fAMbg0VNVnXuLH9xVzdHAeM+1qJrgvwwkwio85/DnrP1aArvVQrw3N4xd5tugqQ=="
 )
 APPSECRET = "0h1UIfMDSc7piesRINRXXfkE"
-APP_VERSION = "3.6.6"
-SYS_VERSION = "26.6"
-USER_AGENT = f"LePao/{APP_VERSION} (iPhone; iOS 26.6; Scale/3.00)"
+APP_VERSION = "3.6.7"
+IOS_SYS_VERSION = "26.6"
+ANDROID_SYS_VERSION = "15"
+SYS_VERSION = IOS_SYS_VERSION
+USER_AGENT = f"LePao/{APP_VERSION} (iPhone; iOS {IOS_SYS_VERSION}; Scale/3.00)"
+ANDROID_USER_AGENT = "okhttp/4.9.1"
 SCHOOL_CATALOG_URL = "https://sports.aiyyd.com:9011/api/app"
 DEFAULT_MAPI_URL = "http://192.0.2.10:8000/m-api/"
+
+
+def platform_identity(platform: str) -> tuple[str, str]:
+    """返回 (sysVersion, User-Agent)。与 AuroraRun v1.8.0 的 3.6.7 实现保持一致。"""
+    if str(platform or "").strip().lower() == "android":
+        return ANDROID_SYS_VERSION, ANDROID_USER_AGENT
+    return IOS_SYS_VERSION, USER_AGENT
+
+
+def finish_editions(platform: str) -> tuple[str, str]:
+    """完成包里的系统/应用版本字段；服务端按平台记录这些标识。"""
+    if str(platform or "").strip().lower() == "android":
+        return f"Android_{ANDROID_SYS_VERSION}", APP_VERSION
+    return f"iOS_{IOS_SYS_VERSION}", APP_VERSION
 
 
 def encode_payload(payload: Any, *, gzip_body: bool = False) -> str:

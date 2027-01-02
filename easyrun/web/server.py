@@ -14,7 +14,9 @@ from ..api import WorkbenchAPI
 from ..errors import AppError, ValidationError
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-MAX_BODY_BYTES = 1_000_000
+# 一张 8 MB 的照片转成 Base64 后约 10.7 MB，留出 JSON 封装余量。
+MAX_BODY_BYTES = 12 * 1024 * 1024
+FACE_IMAGE_PREFIX = "/api/faces/image/"
 
 
 class WorkbenchHTTPServer(http.server.ThreadingHTTPServer):
@@ -76,6 +78,11 @@ class WorkbenchHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         try:
+            if parsed.path.startswith(FACE_IMAGE_PREFIX):
+                photo_id = urllib.parse.unquote(parsed.path[len(FACE_IMAGE_PREFIX):])
+                data, content_type = self.server.api.face_image(photo_id)
+                self._send_bytes(200, data, content_type, {"Cache-Control": "no-store"})
+                return
             if parsed.path.startswith("/api/"):
                 query = urllib.parse.parse_qs(parsed.query)
                 result = self.server.api.handle("GET", parsed.path, query)

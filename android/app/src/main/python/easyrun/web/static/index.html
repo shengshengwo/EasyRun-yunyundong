@@ -40,7 +40,7 @@
       <p class="side-caption">工作区</p>
       <nav class="side-nav" aria-label="工作区页面">
         <button type="button" class="side-item active" data-page="run" aria-current="page">
-          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c4-9 8 3 12-6"/><path d="M14 5l5 5-4 1-2-3z"/></svg></span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="16.6" cy="4.4" r="1.6"/><path d="m14.9 7.1-4.4 5.5"/><path d="m14.9 7.1 3.2 2.1 2.6-.8"/><path d="m14.9 7.1-3.2 1.2-2.8-1.6"/><path d="m10.5 12.6 3.7 1.7 2.6 3.2 2.8.1"/><path d="m10.5 12.6-3.3 2.7-3.6 1.8"/></svg></span>
           <span class="nav-label">跑步</span>
         </button>
         <button type="button" class="side-item" data-page="customroute">
@@ -53,25 +53,18 @@
         <button type="button" class="side-item" data-page="accounts">
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 19c.4-3 2.6-4.7 6-4.7s5.6 1.7 6 4.7M15 19c.2-2 1.5-3.3 3.8-3.3S22 17 22 19"/></svg></span><span class="nav-label">批量账号</span>
         </button>
+        <button type="button" class="side-item" data-page="face">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M9 15c1.8 1.5 4.2 1.5 6 0"/></svg></span><span class="nav-label">人脸核验</span>
+        </button>
+        <button type="button" class="side-item" data-page="schedule">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.8 2M9.5 3h5"/></svg></span><span class="nav-label">定时刷</span>
+        </button>
       </nav>
-
-      <div class="side-upcoming">
-        <p class="side-caption">规划中</p>
-        <nav class="side-nav" aria-label="后续规划">
-          <button type="button" class="side-item future-item" disabled title="定时刷后续开放">
-            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.8 2M9.5 3h5"/></svg></span><span class="nav-label">定时刷</span><span class="nav-badge neutral">后续</span>
-          </button>
-          <button type="button" class="side-item future-item" disabled title="人脸核验后续开放">
-            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M9 15c1.8 1.5 4.2 1.5 6 0"/></svg></span><span class="nav-label">人脸核验</span><span class="nav-badge neutral">后续</span>
-          </button>
-        </nav>
-        <p class="future-note">先打磨跑步、路线与历史；批量执行、定时刷和人脸核验后续逐步开放。</p>
-      </div>
 
       <div class="side-foot">
         <div class="side-foot-line"><span class="side-pulse"></span><strong>本地安全运行</strong></div>
         <small>127.0.0.1 · 会话仅内存</small>
-        <span class="side-version">EASYRUN 1.1.0</span>
+        <span class="side-version" data-app-version>EASYRUN 1.1.0</span>
       </div>
     </aside>
 
@@ -89,13 +82,13 @@
           <span class="task-chip-copy"><small>当前任务</small><strong id="taskName">尚未同步</strong><em id="taskIdText">等待任务卡</em></span>
         </div>
         <div class="hero-stat hero-stat-blue">
-          <div class="hero-stat-head"><small>今日已跑</small><span class="hero-stat-dot"></span></div>
-          <strong><span id="heroTodayKm">--</span><em>km</em></strong>
-          <span class="hero-stat-note">学校任务卡统计</span>
+          <div class="hero-stat-head"><small>本期已跑</small><span class="hero-stat-dot"></span></div>
+          <strong><span id="heroPeriodKm">--</span><em>km</em></strong>
+          <span class="hero-stat-note" id="heroPeriodNote">学校任务卡累计</span>
         </div>
         <div class="hero-stat hero-stat-green">
-          <div class="hero-stat-head"><small>已完成合格</small><span class="hero-stat-dot"></span></div>
-          <strong><span id="heroQualified">--</span><em>次</em></strong>
+          <div class="hero-stat-head"><small>本期合格</small><span class="hero-stat-dot"></span></div>
+          <strong><span id="heroQualifiedCount">--</span><em>次</em></strong>
           <span class="hero-stat-note" id="heroTarget">目标 -- 次</span>
         </div>
       </div>
@@ -228,7 +221,7 @@
               <label class="switch"><input type="checkbox" id="driftSwitch" checked aria-label="轻微 GPS 抖动"><span></span></label>
             </div>
             <div class="switch-row">
-              <div><strong>快速模式</strong><small>只创建与提交记录，不上传分段轨迹</small></div>
+              <div><strong>快速模式</strong><small>调试用：普通任务跳过轨迹分段；刷脸任务不等待声明时长。正式刷脸建议关闭</small></div>
               <label class="switch"><input type="checkbox" id="quickSwitch" aria-label="快速模式"><span></span></label>
             </div>
           </div>
@@ -303,24 +296,32 @@
 
     <footer class="page-footer">
       <span>本地运行 · 会话仅存内存 · 不上传账号到第三方</span>
-      <span>EASYRUN 1.1.0</span>
+      <span data-app-version>EASYRUN 1.1.0</span>
     </footer>
   </main>
 
   <div class="log-backdrop" id="logBackdrop" hidden></div>
-  <section class="panel log-panel log-dock" id="logDock" aria-label="执行日志" data-open="false">
+  <section class="panel log-panel log-dock hide-network" id="logDock" aria-label="执行日志" data-open="false">
     <button class="log-pill" id="logToggle" type="button" aria-expanded="false" aria-controls="logExpanded" aria-label="展开完整执行日志">
       <span class="log-pill-dot" aria-hidden="true"></span>
       <span class="log-pill-title">执行日志</span>
-      <span class="log-pill-tag" id="logPillTag">BOOT</span>
+      <span class="log-pill-tag" id="logPillTag">启动</span>
       <span class="log-pill-message" id="logPillMessage" aria-live="polite">正在读取执行状态…</span>
       <span class="log-pill-time" id="logPillTime">--:--:--</span>
       <span class="log-pill-action"><span id="logPillActionText">展开</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></span>
     </button>
     <div class="log-expanded" id="logExpanded">
       <div class="log-expanded-head">
-        <div><strong id="logTitle">完整执行日志</strong><small id="logExpandedMeta">0 条记录 · 实时</small></div>
-        <span class="live-label"><span></span>实时</span>
+        <div><strong id="logTitle">执行步骤与结果</strong><small id="logExpandedMeta">等待执行记录</small></div>
+        <div class="log-head-actions">
+          <label class="log-net-toggle"><input type="checkbox" id="showNetworkLogs"><span>显示网络明细</span></label>
+          <span class="live-label"><span></span>实时</span>
+        </div>
+      </div>
+      <div class="log-result" id="logResult" role="status" hidden data-tone="done">
+        <span class="log-result-label" id="logResultLabel">本次结果</span>
+        <strong id="logResultText"></strong>
+        <small id="logResultTime"></small>
       </div>
       <div class="log-list" id="logList" role="log" aria-live="polite">
         <div class="log-empty" id="logEmpty">开始同步后，执行步骤会显示在这里。</div>
@@ -476,7 +477,7 @@
           <div class="switch-row custom-task-policy" id="customCheckpointPolicy">
             <div>
               <strong>自动补齐任务打卡点</strong>
-              <small id="customCheckpointPolicyHint">关闭（默认）：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。</small>
+              <small id="customCheckpointPolicyHint">已开启（默认）：把离任务点最近的已选途经点吸附到任务点，尽量保持你画的形状，避免漏踩任务点。</small>
             </div>
             <label class="switch" title="自动补齐任务打卡点">
               <input id="customIncludeCheckpoints" type="checkbox" aria-label="自动补齐任务打卡点">
@@ -510,7 +511,7 @@
             <button class="soft-button" id="resetCustomRoute" type="button" title="清空自定义途经点并切回系统默认自动路线">恢复默认路线</button>
           </div>
           <p class="form-error" id="customRouteError" role="alert" hidden></p>
-          <p class="field-hint">蓝色编号是你点击的自定义途经点。橙色是任务打卡点：默认仅作参考，不会改变你的路线；开启「自动补齐任务打卡点」后，会把离任务点最近的已选途经点吸附过去，尽量保留你画的路线形状。右侧未应用的修改不会改变跑步页已生效的计划。</p>
+          <p class="field-hint">蓝色编号是你点击的自定义途经点。橙色是任务打卡点：「自动补齐任务打卡点」默认开启，会把离任务点最近的已选途经点吸附过去，尽量保留你画的路线形状，避免漏踩任务点；如确实想纯自定义，可手动关闭，届时任务点仅作参考、可能影响学校对合格的判定。右侧未应用的修改不会改变跑步页已生效的计划。</p>
         </div>
 
         <div class="data-card custom-route-preview">
@@ -531,20 +532,43 @@
     </div>
   </section>
 
-  <section class="workspace-page" id="scheduleSheet" role="main" aria-label="定时任务" aria-hidden="true">
+  <section class="workspace-page" id="scheduleSheet" role="main" aria-label="定时刷" aria-hidden="true">
     <div class="sheet-head">
-      <div><h1>定时任务</h1><p class="page-subtitle">程序运行期间按设定星期与时间自动执行一次；结果完全以服务端返回为准。</p></div>
-      <button class="icon-button page-close" type="button" data-close-page="schedule" aria-label="关闭定时任务"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <div><h1>定时刷</h1><p class="page-subtitle">程序运行期间按选定星期自动执行一次；可按当前自规划路线生成计划，也可复现选定的历史成绩。真实记录与最终结果仍由学校服务端决定。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="schedule" aria-label="关闭定时刷"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="workspace-page-scroll">
       <div class="two-col-pages">
-        <div class="data-card form-card">
+        <div class="data-card form-card schedule-form">
           <div class="sheet-section-head"><h2>执行计划</h2><span class="mini-status neutral" id="scheduleEnabledBadge">未启用</span></div>
-          <div class="switch-row"><div><strong>启用定时任务</strong><small>程序需保持运行；同一分钟只触发一次</small></div><label class="switch"><input type="checkbox" id="scheduleEnabled" aria-label="启用定时任务"><span></span></label></div>
+          <div class="switch-row"><div><strong>启用定时刷</strong><small>保存或启用后从下一个未来时刻开始；程序不在时错过的计划不会补跑</small></div><label class="switch"><input type="checkbox" id="scheduleEnabled" aria-label="启用定时刷"><span></span></label></div>
+          <div class="field"><span>执行内容</span><div class="schedule-mode-picker" id="scheduleMode" role="radiogroup" aria-label="定时执行内容">
+            <button type="button" class="active" data-schedule-mode="planned" role="radio" aria-checked="true"><strong>自规划路线</strong><small>使用保存的当前路线、距离、时长与配速生成计划</small></button>
+            <button type="button" data-schedule-mode="history" role="radio" aria-checked="false"><strong>复现历史成绩</strong><small>按选定的历史记录原始轨迹重新提交一次成绩</small></button>
+          </div></div>
+          <div class="schedule-mode-fields" id="schedulePlannedFields">
+            <div class="schedule-route-summary" id="schedulePlannedSummary">正在读取当前路线参数…</div>
+            <p class="field-hint">触发时会按当时已保存的跑步参数和路线重新生成计划；修改跑前设置后请重新确认预览与达标检查。</p>
+          </div>
+          <div class="schedule-mode-fields" id="scheduleHistoryFields" hidden>
+            <div class="field"><span>选择历史成绩（可多选，最多 20 条）</span>
+              <div class="schedule-history-toolbar"><small id="scheduleHistorySelectedCount">已选 0 条</small><div><button type="button" class="mini-btn" id="scheduleHistorySelectAll">全选</button><button type="button" class="mini-btn" id="scheduleHistoryClear">清空</button></div></div>
+              <div class="schedule-history-list" id="scheduleHistoryList" role="group" aria-label="可多选的历史成绩"><p class="field-hint">正在读取学校历史记录…</p></div>
+            </div>
+            <div class="schedule-history-info" id="scheduleHistoryInfo">正在读取学校历史记录…</div>
+            <button class="soft-button small schedule-refresh-button" id="refreshScheduleHistory" type="button">刷新可复现记录</button>
+            <p class="field-hint">只读取你的学校历史；保存时会逐条读取完整轨迹并确认至少有两个正常轨迹点。每次定时触发会从所选记录中随机抽取一条，并自动避开上一次选过的记录，避免每次都是同一条。离线时可用本机已保存的历史快照；历史记录绑定当前账号与学校，切换后需要重新选择确认。</p>
+          </div>
           <label class="field"><span>执行时间</span><input id="scheduleTime" type="time"></label>
+          <div class="switch-row"><div><strong>在时间范围内随机执行</strong><small>每天只在允许的星期内选一个时刻触发一次；例如 07:00–08:00 不再固定打卡</small></div><label class="switch"><input type="checkbox" id="scheduleUseWindow" aria-label="在时间范围内随机执行"><span></span></label></div>
+          <label class="field" id="scheduleWindowField" hidden><span>最晚执行时间（当天或跨午夜）</span><input id="scheduleWindowEnd" type="time"></label>
           <div class="field"><span>生效星期</span><div class="weekday-picker" id="scheduleDays"><button type="button" data-day="1">一</button><button type="button" data-day="2">二</button><button type="button" data-day="3">三</button><button type="button" data-day="4">四</button><button type="button" data-day="5">五</button><button type="button" data-day="6">六</button><button type="button" data-day="7">日</button></div></div>
-          <div class="switch-row"><div><strong>当天已经合格则跳过</strong><small>根据本机已保存的合格记录判断</small></div><label class="switch"><input type="checkbox" id="scheduleSkipQualified" aria-label="当天合格则跳过"><span></span></label></div>
-          <button class="primary-button compact-button" id="saveSchedule" type="button">保存定时设置</button>
+          <div class="switch-row"><div><strong>当天已经合格则跳过</strong><small>根据本机已保存的合格记录判断；跳过后不再在同一天补触发</small></div><label class="switch"><input type="checkbox" id="scheduleSkipQualified" aria-label="当天合格则跳过"><span></span></label></div>
+          <div class="schedule-actions">
+            <button class="primary-button compact-button" id="saveSchedule" type="button">保存定时设置</button>
+            <button class="soft-button" id="runScheduleNow" type="button">立即按已保存计划执行一次</button>
+          </div>
+          <p class="field-hint">“立即执行”会创建真实跑步记录，只使用上次保存的定时设置，未保存的改动不会生效；已有任务、当天已按设置合格或调度暂停时会拒绝执行。</p>
         </div>
         <div class="data-card status-card" id="scheduleStatus"></div>
       </div>
@@ -553,7 +577,7 @@
 
   <section class="workspace-page" id="accountsSheet" role="main" aria-label="批量账号" aria-hidden="true">
     <div class="sheet-head">
-      <div><h1>批量账号</h1><p class="page-subtitle">这里只维护其他人的账号名单，当前版本暂不开放批量执行。当前登录的主账号请留在右上角设置，不能重复加入批量。</p></div>
+      <div><h1>批量账号</h1><p class="page-subtitle">按名单顺序执行批量任务；每个账号独立登录、独立设备，刷脸时只使用为这个账号指定的本人照片。当前登录的主账号请留在右上角设置，不能加入批量名单。</p></div>
       <button class="icon-button page-close" type="button" data-close-page="accounts" aria-label="关闭批量账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="workspace-page-scroll">
@@ -566,14 +590,69 @@
           <button class="primary-button compact-button" id="addAccountButton" type="button">加入批量名单</button>
         </div>
         <div class="data-card">
-          <div class="sheet-section-head"><h2>执行队列</h2><span class="mini-status neutral">后续开放</span><select id="batchGender" class="select-input small-select"><option value="male">男生标准</option><option value="female">女生标准</option></select></div>
+          <div class="sheet-section-head"><h2>执行队列</h2><span class="mini-status neutral" id="batchStateBadge">待命</span><select id="batchGender" class="select-input small-select" aria-label="批量任务性别标准"><option value="male">男生标准</option><option value="female">女生标准</option></select></div>
           <div class="batch-grid"><div><small>账号数量</small><strong id="batchTotal">0</strong></div><div><small>已完成</small><strong id="batchCompleted">0</strong></div><div><small>当前执行</small><strong id="batchCurrent">--</strong></div></div>
-          <button class="primary-button compact-button" id="startBatchButton" type="button" disabled>批量执行 · 后续开放</button>
-          <p class="field-hint">当前版本先搭好名单与账号隔离框架，批量执行后续逐步开放。自己的账号只作为主账号登录，不能加入其他人的批量名单。</p>
-          <div class="batch-results" id="batchResults"><p class="field-hint">批量执行后续开放，当前只保存名单。</p></div>
+          <div class="batch-progress" aria-live="polite">
+            <div class="batch-progress-head"><span id="batchProgressText">尚未开始，先为需要刷脸的账号指定本人照片</span><span id="batchProgressPercent">0%</span></div>
+            <div class="batch-progress-track" role="progressbar" aria-label="批量队列进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="batchProgress"><span id="batchProgressBar"></span></div>
+          </div>
+          <label class="batch-option"><input type="checkbox" id="batchAutoEnroll"><span><strong>未录入时自动提交指定照片</strong><small>默认关闭。开启后，学校返回“未录入”的账号会在开跑前用它自己的指定照片提交录入；这可能更新学校端人脸信息。</small></span></label>
+          <div class="batch-actions">
+            <button class="primary-button compact-button" id="startBatchButton" type="button" disabled>开始批量执行</button>
+            <button class="soft-button" id="stopBatchButton" type="button" disabled>停止后续账号</button>
+          </div>
+          <p class="field-hint">账号按名单顺序逐个执行，一轮只跑一个账号。停止只会在当前账号自然结束后生效，不会打断正在上报的跑步记录；每个账号结束后才轮到下一个，任务执行时长不设上限。</p>
+          <div class="batch-results" id="batchResults"><p class="field-hint">还没有执行记录。结果会逐个账号显示，失败原因保留学校返回的原文。</p></div>
         </div>
       </div>
-      <div class="data-card accounts-table-wrap" role="region" aria-label="批量账号名单表" tabindex="0"><table class="data-table"><thead><tr><th>账号</th><th>学校</th><th>学校 ID</th><th>密码 / 状态</th><th><span class="sr-only">操作</span></th></tr></thead><tbody id="accountsBody"></tbody></table><div class="table-empty" id="accountsEmpty">还没有其他人的批量账号，在上方表单添加一个。</div></div>
+      <div class="data-card accounts-table-wrap" role="region" aria-label="批量账号名单表" tabindex="0"><table class="data-table"><thead><tr><th>账号</th><th>学校</th><th>密码 / 独立设备</th><th>指定人脸照片（仅本人）</th><th><span class="sr-only">操作</span></th></tr></thead><tbody id="accountsBody"></tbody></table><div class="table-empty" id="accountsEmpty">还没有其他人的批量账号，在上方表单添加一个。</div></div>
+    </div>
+  </section>
+
+  <section class="workspace-page" id="faceSheet" role="main" aria-label="人脸核验" aria-hidden="true">
+    <div class="sheet-head">
+      <div><h1>人脸核验</h1><p class="page-subtitle">本机只保存你选择的原图，用于学校刷脸跑区的录入与抽查比对；不做本地人脸识别，也不绕过服务端审核。</p></div>
+      <button class="icon-button page-close" type="button" data-close-page="face" aria-label="关闭人脸核验"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="workspace-page-scroll">
+      <div class="two-col-pages face-layout">
+        <div class="data-card form-card face-pool-card">
+          <div class="sheet-section-head"><h2>本地照片池</h2><span class="mini-status neutral" id="faceCountBadge">0 / 20 张</span></div>
+          <p class="field-hint face-intro">支持 JPG / PNG，原图单张不超过 8 MB；选图后会自动压缩到学校要求的 10–250 KB。照片保存在本机 data/faces，不会自动同步到其他设备。</p>
+          <div class="face-upload-row">
+            <input type="file" id="faceFiles" accept="image/jpeg,image/png" multiple hidden>
+            <button class="primary-button compact-button face-upload-button" id="faceUploadButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5m0 0L8 9m4-4 4 4"/><path d="M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+              <span>上传照片</span>
+            </button>
+            <span class="field-hint" id="faceUploadHint">可一次选择多张；程序会自动压缩到 10–250 KB。每次录入或比对会随机选用一张。</span>
+          </div>
+          <p class="form-error" id="faceError" role="alert" hidden></p>
+          <p class="face-upload-status" id="faceUploadStatus" role="status" aria-live="polite" hidden></p>
+          <div class="face-warning" id="faceLegacyWarning" hidden>
+            <div><strong>有照片不符合学校比对要求</strong><span id="faceLegacyText"></span></div>
+            <button class="soft-button small" id="faceOptimizeButton" type="button">自动压缩这些照片</button>
+          </div>
+          <div class="face-grid" id="faceGrid"></div>
+          <div class="table-empty face-empty" id="faceEmpty">
+            <strong>还没有本地照片</strong>
+            <span>上传清晰、光线均匀的正脸照片后，再去执行需要人脸核验的跑区。</span>
+          </div>
+        </div>
+        <div class="face-side">
+          <div class="data-card status-card face-status-card" aria-live="polite">
+            <div class="sheet-section-head"><h2>学校核验状态</h2><span class="mini-status neutral" id="faceStatusBadge">未检查</span></div>
+            <p class="face-status-line" id="faceStatusTitle">打开本页后会读取当前跑区的人脸要求。</p>
+            <p class="field-hint" id="faceStatusDetail">登录后点击“检查当前跑区状态”，可查看是否已录入或仍在审核中。</p>
+            <button class="soft-button small face-status-button" id="faceRefreshStatus" type="button">检查当前跑区状态</button>
+          </div>
+          <div class="data-card form-card">
+            <div class="sheet-section-head"><h2>录入策略</h2><span class="mini-status neutral" id="faceAutoStatus">自动</span></div>
+            <div class="switch-row"><div><strong>未录入时自动提交录入</strong><small>仅当学校返回未录入或认证失败时，使用随机一张照片提交</small></div><label class="switch"><input type="checkbox" id="faceAutoEnroll" aria-label="未录入时自动提交录入"><span></span></label></div>
+            <p class="field-hint">以上自动/手动策略只作用于当前主账号。审核中（N1）会暂停开跑；比对返回未通过时不会重试。关闭自动录入后，可在照片上点“录入这张”。批量账号只使用各自指定的照片，自动提交另有独立开关。删除本地照片不会删除学校已保存的人脸信息。</p>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 

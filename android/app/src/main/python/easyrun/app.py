@@ -13,6 +13,7 @@ from .accounts import AccountStore, BatchService
 from .amap import AmapPlanner
 from .api import WorkbenchAPI
 from .config import ConfigStore
+from .faces import FaceStore
 from .history import HistoryStore
 from .protocol.client import EasyRunClient
 from .runner import RunManager
@@ -33,6 +34,7 @@ class Workbench:
     scheduler: SchedulerService
     amap: AmapPlanner
     run_history: RunHistoryService
+    face_store: FaceStore
 
 
 def create_workbench(config_path: str | Path, *, split_delay: float = 0.8,
@@ -43,23 +45,27 @@ def create_workbench(config_path: str | Path, *, split_delay: float = 0.8,
     history = HistoryStore(data_dir / "history.db")
     accounts = AccountStore(data_dir / "accounts.json")
     client = EasyRunClient(lambda: store.config)
-    run_history = RunHistoryService(client)
+    run_history = RunHistoryService(client, snapshot_path=data_dir / "remote-history.json")
     amap = AmapPlanner(lambda: store.config.amap_key,
                        secret_provider=lambda: store.config.amap_secret,
                        opener=amap_opener)
+    face_store = FaceStore(data_dir / "faces")
     manager = RunManager(store, client, split_delay=split_delay, history=history, amap=amap,
-                         run_history=run_history)
+                         run_history=run_history, face_store=face_store)
     batch = BatchService(accounts, store, manager, history, split_delay=split_delay,
-                         log=manager.log_event)
+                         log=manager.log_event, face_store=face_store)
     scheduler = SchedulerService(store, manager, history, batch,
-                                 tick_interval=scheduler_interval)
+                                 tick_interval=scheduler_interval,
+                                 state_path=data_dir / "scheduler.json")
     api = WorkbenchAPI(store, client, manager, history=history, accounts=accounts,
-                       batch=batch, scheduler=scheduler, amap=amap, run_history=run_history)
+                       batch=batch, scheduler=scheduler, amap=amap, run_history=run_history,
+                       face_store=face_store)
     if start_scheduler:
         scheduler.start()
     return Workbench(store=store, client=client, manager=manager, api=api,
                      history=history, accounts=accounts, batch=batch,
-                     scheduler=scheduler, amap=amap, run_history=run_history)
+                     scheduler=scheduler, amap=amap, run_history=run_history,
+                     face_store=face_store)
 
 
 def create_server(workbench: Workbench, host: str = "127.0.0.1", port: int = 17800,

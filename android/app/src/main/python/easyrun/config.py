@@ -19,6 +19,8 @@ from .models import (DEFAULT_DEVICE_ID, DEFAULT_DEVICE_NAME, ROUTES, RUN_LIMITS,
 DEFAULT_SCHOOL_URL = "http://192.0.2.10:8000/m-api/"
 PROFILE_FIELDS = ("username", "password", "school_id", "school_name",
                   "school_url", "platform")
+_SCHEDULE_HISTORY_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
+SCHEDULE_HISTORY_LIMIT = 20
 
 
 def _clean_string(value: Any, name: str, *, allow_empty: bool = True) -> str:
@@ -28,6 +30,33 @@ def _clean_string(value: Any, name: str, *, allow_empty: bool = True) -> str:
     if not allow_empty and not cleaned.strip():
         raise ValidationError(f"{name} 不能为空")
     return cleaned
+
+
+def _schedule_history_items(value: Any) -> tuple[tuple[str, str], ...]:
+    """规范化定时复现的历史成绩多选列表；兼容旧版单条 id/title 字段。"""
+    if value is None:
+        return ()
+    if not isinstance(value, (list, tuple)):
+        raise ConfigError("定时复现的历史成绩列表格式不正确")
+    if len(value) > SCHEDULE_HISTORY_LIMIT:
+        raise ConfigError(f"定时复现最多同时选择 {SCHEDULE_HISTORY_LIMIT} 条历史成绩")
+    result: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for row in value:
+        if isinstance(row, str):
+            record_id, title = row.strip(), ""
+        elif isinstance(row, Mapping):
+            record_id = str(row.get("id") or "").strip()
+            title = str(row.get("title") or row.get("taskName") or "").strip()
+        else:
+            raise ConfigError("定时复现的历史成绩条目格式不正确")
+        if not _SCHEDULE_HISTORY_ID.fullmatch(record_id):
+            raise ConfigError("定时复现的历史成绩记录编号无效")
+        if record_id in seen:
+            continue
+        seen.add(record_id)
+        result.append((record_id, title[:160]))
+    return tuple(result)
 
 
 def _parse_route_points(value: Any) -> tuple[tuple[float, float], ...]:
@@ -77,14 +106,26 @@ class AppConfig:
     schedule_time: str = "07:30"
     schedule_days: str = "1,2,3,4,5,6,7"
     schedule_skip_qualified: bool = True
+    schedule_mode: str = "planned"
+    schedule_window_end: str = ""
+    schedule_history_id: str = ""
+    schedule_history_title: str = ""
+    schedule_history_owner: str = ""
+    schedule_history_items: tuple[tuple[str, str], ...] = ()
+    face_auto_enroll: bool = True
     route_source: str = "system"
     custom_route_indices: tuple[int, ...] = ()
     custom_route_points: tuple[tuple[float, float], ...] = ()
-    custom_route_include_checkpoints: bool = False
+    custom_route_include_checkpoints: bool = True
 
     @property
     def device(self) -> DeviceIdentity:
         return DeviceIdentity(self.deviceid, self.devicename)
+
+    @property
+    def schedule_owner(self) -> str:
+        """当前账号/学校的作用域，用来防止历史定时计划被悄悄转移到别的账号。"""
+        return f"{self.school_id}:{self.username.strip().casefold()}"
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "AppConfig":
@@ -115,7 +156,10 @@ class AppConfig:
         schedule_skip = data.get("schedule_skip_qualified", True)
         if not isinstance(schedule_enabled, bool) or not isinstance(schedule_skip, bool):
             raise ConfigError("定时任务开关必须是布尔值")
-        include_checkpoints = data.get("custom_route_include_checkpoints", False)
+        face_auto_enroll = data.get("face_auto_enroll", True)
+        if not isinstance(face_auto_enroll, bool):
+            raise ConfigError("配置项 face_auto_enroll 必须是布尔值")
+        include_checkpoints = data.get("custom_route_include_checkpoints", True)
         if not isinstance(include_checkpoints, bool):
             raise ConfigError("custom_route_include_checkpoints 必须是布尔值")
         schedule_time = str(data.get("schedule_time", "07:30"))
@@ -126,6 +170,33 @@ class AppConfig:
         if not day_items or any(part not in set("1234567") for part in day_items):
             raise ConfigError("schedule_days 必须是 1–7 的逗号分隔星期")
         schedule_days = ",".join(sorted(set(day_items)))
+        schedule_mode = str(data.get("schedule_mode", "planned") or "planned").strip().lower()
+        if schedule_mode not in {"planned", "history"}:
+            raise ConfigError("定时执行方式仅支持自规划路线或复现历史成绩")
+        schedule_window_end = str(data.get("schedule_window_end", "") or "").strip()
+        if schedule_window_end:
+            if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", schedule_window_end):
+                raise ConfigError("定时结束时间必须是 HH:MM")
+            if schedule_window_end == schedule_time:
+                raise ConfigError("定时的开始时间与结束时间不能相同")
+        schedule_history_id = str(data.get("schedule_history_id", "") or "").strip()
+        schedule_history_title = str(data.get("schedule_history_title", "") or "").strip()
+        schedule_history_owner = str(data.get("schedule_history_owner", "") or "").strip()
+        schedule_history_items = _schedule_history_items(
+            data.get("schedule_history_items", ()))
+        if not schedule_history_items and _SCHEDULE_HISTORY_ID.fullmatch(schedule_history_id):
+            schedule_history_items = ((schedule_history_id, schedule_history_title),)
+        if schedule_mode == "history":
+            if not schedule_history_items:
+                raise ConfigError("定时复现历史成绩必须先选择一条历史记录")
+            if not schedule_history_owner:
+                raise ConfigError("定时复现的历史成绩缺少所属账号信息")
+            schedule_history_id, schedule_history_title = schedule_history_items[0]
+        else:
+            schedule_history_id = ""
+            schedule_history_title = ""
+            schedule_history_owner = ""
+            schedule_history_items = ()
         route_source = str(data.get("route_source", "system"))
         if route_source not in {"system", "local", "amap"}:
             raise ConfigError("route_source 仅支持 system / local / amap")
@@ -148,6 +219,12 @@ class AppConfig:
         return cls(run=run, auto_random_device=auto_random, gender=gender,
                    schedule_enabled=schedule_enabled, schedule_time=schedule_time,
                    schedule_days=schedule_days, schedule_skip_qualified=schedule_skip,
+                   schedule_mode=schedule_mode, schedule_window_end=schedule_window_end,
+                   schedule_history_id=schedule_history_id,
+                   schedule_history_title=schedule_history_title,
+                   schedule_history_owner=schedule_history_owner,
+                   schedule_history_items=schedule_history_items,
+                   face_auto_enroll=face_auto_enroll,
                    route_source=route_source, custom_route_indices=tuple(custom_indices),
                    custom_route_points=custom_points,
                    custom_route_include_checkpoints=include_checkpoints,
@@ -169,6 +246,15 @@ class AppConfig:
             "schedule_time": self.schedule_time,
             "schedule_days": self.schedule_days,
             "schedule_skip_qualified": self.schedule_skip_qualified,
+            "schedule_mode": self.schedule_mode,
+            "schedule_window_end": self.schedule_window_end,
+            "schedule_history_id": self.schedule_history_id,
+            "schedule_history_title": self.schedule_history_title,
+            "schedule_history_owner": self.schedule_history_owner,
+            "schedule_history_items": [
+                {"id": record_id, "title": title}
+                for record_id, title in self.schedule_history_items],
+            "face_auto_enroll": self.face_auto_enroll,
             "route_source": self.route_source,
             "custom_route_indices": list(self.custom_route_indices),
             "custom_route_points": [[lon, lat] for lon, lat in self.custom_route_points],
@@ -188,7 +274,18 @@ class AppConfig:
             "schedule": {
                 "enabled": self.schedule_enabled, "time": self.schedule_time,
                 "days": self.schedule_days, "skipIfQualified": self.schedule_skip_qualified,
+                "mode": self.schedule_mode, "windowEnd": self.schedule_window_end,
+                "historyId": self.schedule_history_id,
+                "historyTitle": self.schedule_history_title,
+                "historyItems": [
+                    {"id": record_id, "title": title}
+                    for record_id, title in self.schedule_history_items],
+                "historyCount": len(self.schedule_history_items),
+                "historyBelongsToCurrentAccount": (
+                    self.schedule_mode != "history"
+                    or self.schedule_history_owner == self.schedule_owner),
             },
+            "faceAutoEnroll": self.face_auto_enroll,
             "routeSource": self.route_source,
             "customRouteIndices": list(self.custom_route_indices),
             "customRoutePoints": [{"lon": lon, "lat": lat}
@@ -259,7 +356,7 @@ class AppConfig:
             raise ValidationError("路线来源仅支持 system / local / amap")
         if source == "system":
             return replace(self, route_source=source, custom_route_indices=(),
-                           custom_route_points=(), custom_route_include_checkpoints=False)
+                           custom_route_points=(), custom_route_include_checkpoints=True)
         return replace(self, route_source=source)
 
     def with_custom_route(self, *, source: Any, route: Any, indices: Sequence[int]) -> "AppConfig":
@@ -284,13 +381,13 @@ class AppConfig:
             run = self.run.updated({"route": route})
         return replace(self, route_source=source, run=run,
                        custom_route_indices=tuple(normalized), custom_route_points=(),
-                       custom_route_include_checkpoints=False)
+                       custom_route_include_checkpoints=True)
 
     def with_amap_waypoints(self, points: Any) -> "AppConfig":
         return self.with_waypoints(points, source="amap")
 
     def with_waypoints(self, points: Any, *, source: str = "amap",
-                       include_checkpoints: bool = False) -> "AppConfig":
+                       include_checkpoints: bool = True) -> "AppConfig":
         if source not in {"local", "amap"}:
             raise ValidationError("地图选点路线来源仅支持 local / amap")
         if not isinstance(include_checkpoints, bool):
@@ -335,13 +432,44 @@ class AppConfig:
             raise ValidationError("定时任务设置必须是对象")
         candidate = self.to_storage_dict()
         for key in ("schedule_enabled", "schedule_time", "schedule_days",
-                    "schedule_skip_qualified"):
+                    "schedule_skip_qualified", "schedule_mode", "schedule_window_end",
+                    "schedule_history_id", "schedule_history_title",
+                    "schedule_history_owner", "schedule_history_items"):
             if key in patch:
                 candidate[key] = patch[key]
         if "enabled" in patch: candidate["schedule_enabled"] = patch["enabled"]
         if "time" in patch: candidate["schedule_time"] = patch["time"]
         if "days" in patch: candidate["schedule_days"] = patch["days"]
         if "skipIfQualified" in patch: candidate["schedule_skip_qualified"] = patch["skipIfQualified"]
+        if "mode" in patch: candidate["schedule_mode"] = patch["mode"]
+        if "windowEnd" in patch: candidate["schedule_window_end"] = patch["windowEnd"]
+        if "historyItems" in patch:
+            candidate["schedule_history_items"] = patch["historyItems"]
+        if "historyIds" in patch:
+            raw_ids = patch["historyIds"]
+            candidate["schedule_history_items"] = (
+                [{"id": str(item)} for item in raw_ids]
+                if isinstance(raw_ids, (list, tuple)) else raw_ids)
+        if "historyId" in patch:
+            candidate["schedule_history_id"] = patch["historyId"]
+            if "historyItems" not in patch and "historyIds" not in patch:
+                record_id = str(patch["historyId"] or "").strip()
+                title = str(patch.get("historyTitle", candidate.get("schedule_history_title") or "")).strip()
+                candidate["schedule_history_items"] = (
+                    [{"id": record_id, "title": title}] if record_id else [])
+        if "historyTitle" in patch:
+            candidate["schedule_history_title"] = patch["historyTitle"]
+            if "historyItems" not in patch and "historyIds" not in patch and "historyId" not in patch:
+                rows = [dict(item) if isinstance(item, Mapping) else {"id": str(item)}
+                        for item in (candidate.get("schedule_history_items") or [])]
+                if rows:
+                    rows[0]["title"] = patch["historyTitle"]
+                    candidate["schedule_history_items"] = rows
+        history_changed = any(key in patch for key in
+                              ("mode", "historyId", "historyTitle", "historyOwner",
+                               "historyItems", "historyIds"))
+        if str(candidate.get("schedule_mode") or "").strip().lower() == "history" and history_changed:
+            candidate["schedule_history_owner"] = patch.get("historyOwner") or self.schedule_owner
         try:
             validated = AppConfig.from_mapping(candidate)
         except ConfigError as exc:
@@ -349,7 +477,18 @@ class AppConfig:
         return replace(self, schedule_enabled=validated.schedule_enabled,
                        schedule_time=validated.schedule_time,
                        schedule_days=validated.schedule_days,
-                       schedule_skip_qualified=validated.schedule_skip_qualified)
+                       schedule_skip_qualified=validated.schedule_skip_qualified,
+                       schedule_mode=validated.schedule_mode,
+                       schedule_window_end=validated.schedule_window_end,
+                       schedule_history_id=validated.schedule_history_id,
+                       schedule_history_title=validated.schedule_history_title,
+                       schedule_history_owner=validated.schedule_history_owner,
+                       schedule_history_items=validated.schedule_history_items)
+
+    def with_face_auto_enroll(self, enabled: Any) -> "AppConfig":
+        if not isinstance(enabled, bool):
+            raise ValidationError("未录入时自动提交录入必须是布尔值")
+        return replace(self, face_auto_enroll=enabled)
 
 
 def load_config(path: Path) -> AppConfig:
@@ -450,7 +589,7 @@ class ConfigStore:
             return self._commit(self._config.with_amap_waypoints(points))
 
     def update_waypoints(self, points: Any, *, source: str = "amap",
-                         include_checkpoints: bool = False) -> AppConfig:
+                         include_checkpoints: bool = True) -> AppConfig:
         with self._lock:
             return self._commit(self._config.with_waypoints(
                 points, source=source, include_checkpoints=include_checkpoints))
@@ -476,6 +615,10 @@ class ConfigStore:
     def update_schedule(self, patch: Mapping[str, Any]) -> AppConfig:
         with self._lock:
             return self._commit(self._config.with_schedule_patch(patch))
+
+    def update_face_auto_enroll(self, enabled: Any) -> AppConfig:
+        with self._lock:
+            return self._commit(self._config.with_face_auto_enroll(enabled))
 
 
 __all__ = ["AppConfig", "ConfigStore", "DEVICES", "load_config", "save_config"]

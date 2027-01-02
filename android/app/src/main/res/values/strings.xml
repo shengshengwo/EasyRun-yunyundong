@@ -15,6 +15,8 @@
     <string name="confirm_ok">确定</string>
     <string name="confirm_cancel">取消</string>
     <string name="external_link_unavailable">没有可以打开此链接的应用</string>
+    <string name="face_photo_chooser_title">选择人脸照片</string>
+    <string name="file_chooser_unavailable">没有可以选取图片的应用</string>
     <string name="running_in_background">EasyRun 正在执行任务，已转到后台继续运行</string>
     <string name="notification_channel_name">EasyRun 本地服务</string>
     <string name="notification_channel_description">显示 EasyRun 后台运行状态，并允许随时退出</string>

@@ -5,8 +5,10 @@ import base64
 import math
 from typing import Any, Mapping
 
-from .config import ConfigStore, PROFILE_FIELDS
+from . import __version__
+from .config import ConfigStore, PROFILE_FIELDS, SCHEDULE_HISTORY_LIMIT
 from .errors import AppError, BusyError, PlanError, ValidationError
+from .faces import FACE_MAX_BYTES, FACE_MAX_PHOTOS, FACE_MIN_BYTES, enrollment_scope
 from .models import RUN_LIMITS
 from .protocol.client import EasyRunClient
 from .rules import evaluate_requirements, rules_public
@@ -17,13 +19,14 @@ from .schools import find_school, public_catalog
 class WorkbenchAPI:
     def __init__(self, store: ConfigStore, client: EasyRunClient, manager: RunManager, *,
                  history=None, accounts=None, batch=None, scheduler=None, amap=None,
-                 run_history=None) -> None:
+                 run_history=None, face_store=None) -> None:
         self.store = store
         self.client = client
         self.manager = manager
         self.history, self.accounts, self.batch = history, accounts, batch
         self.scheduler, self.amap = scheduler, amap
         self.run_history = run_history or manager.run_history
+        self.face_store = face_store
 
     def config_view(self) -> dict[str, Any]:
         data = self.store.config.public_dict()
@@ -57,7 +60,106 @@ class WorkbenchAPI:
             data["accountsCount"] = len(self.accounts.list())
         if self.scheduler is not None:
             data["scheduler"] = self.scheduler.status()
+        photos = self.face_store.list() if self.face_store is not None else []
+        data["faceCount"] = len(photos)
+        data["faceUsableCount"] = sum(1 for photo in photos if photo.usable)
+        stale = False
+        if self.face_store is not None:
+            scope = enrollment_scope(self.store.config.school_id, self.store.config.username)
+            enrolled = self.face_store.enrolled_photo(scope)
+            stale = bool(enrolled and enrolled not in {photo.id for photo in photos})
+        data["faceEnrollmentStale"] = stale
+        data["faceLimit"] = FACE_MAX_PHOTOS
+        data["faceMinBytes"] = FACE_MIN_BYTES
+        data["faceMaxBytes"] = FACE_MAX_BYTES
+        data["appVersion"] = __version__
         return data
+
+    # ── 本地人脸照片池与学校刷脸接口 ─────────────────────────────
+    def _faces_view(self) -> dict[str, Any]:
+        photos = self.face_store.list() if self.face_store is not None else []
+        return {"faces": [photo.public_dict() for photo in photos],
+                "count": len(photos), "limit": FACE_MAX_PHOTOS,
+                "usableCount": sum(1 for photo in photos if photo.usable),
+                "minBytes": FACE_MIN_BYTES, "maxBytes": FACE_MAX_BYTES}
+
+    def _ensure_face_idle(self) -> None:
+        self._ensure_idle()
+        if self.batch is not None and self.batch.running:
+            raise BusyError()
+
+    def _require_face_store(self):
+        if self.face_store is None:
+            raise AppError("本地人脸照片池未启用", code="face_store_unavailable", status=503)
+        return self.face_store
+
+    def faces_view(self) -> dict[str, Any]:
+        return self._faces_view()
+
+    def add_face(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        self._ensure_face_idle()
+        store = self._require_face_store()
+        photo, added = store.add(body.get("data"))
+        return {**self._faces_view(), "added": added, "photo": photo.public_dict()}
+
+    def delete_face(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        self._ensure_face_idle()
+        store = self._require_face_store()
+        photo_id = body.get("id")
+        if self.accounts is not None and isinstance(photo_id, str):
+            assigned = self.accounts.accounts_using_photo(photo_id)
+            if assigned:
+                raise AppError(
+                    "这张照片已指定给批量账号 " + "、".join(assigned)
+                    + "；请先在「批量账号」取消指定后再删除",
+                    code="face_assigned_to_accounts", status=409)
+        if not store.remove(body.get("id")):
+            raise AppError("人脸照片不存在", code="face_not_found", status=404)
+        return {**self._faces_view(), "deleted": True}
+
+    def set_face_settings(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        self._ensure_face_idle()
+        if "autoEnroll" not in body:
+            raise ValidationError("缺少 autoEnroll 设置")
+        self.store.update_face_auto_enroll(body.get("autoEnroll"))
+        return {"config": self.config_view(), "faces": self._faces_view()}
+
+    def face_status(self) -> dict[str, Any]:
+        task = self.manager.current_task()
+        summary: dict[str, Any] = {
+            "required": task.run_face_status == "Y", "status": None,
+            "taskName": task.name, "runArea": task.run_area,
+        }
+        if not summary["required"]:
+            return summary
+        summary["status"] = self.client.face_status(task.run_area)
+        return summary
+
+    def enroll_face(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        self._ensure_face_idle()
+        store = self._require_face_store()
+        photo_id = body.get("id")
+        if photo_id is not None and not isinstance(photo_id, str):
+            raise ValidationError("照片 id 必须是字符串")
+        if photo_id is None:
+            photo_id = store.choose().id
+        photo, face_b64 = store.payload(photo_id)
+        if not photo.usable:
+            raise PlanError("这张照片不在学校要求的 10–250 KB 范围内；请先自动压缩或更换照片",
+                            code="face_photo_size_invalid", status=422)
+        self.client.face_enroll(face_b64)
+        try:
+            store.mark_enrolled(
+                enrollment_scope(self.store.config.school_id, self.store.config.username),
+                photo.id)
+        except Exception as exc:
+            self.manager.log_event(f"[WARN] 本机人脸录入登记写入失败：{exc}")
+        self.manager.log_event(f"[FACE] 已手动提交照片 #{photo.id[:8]} 的人脸录入")
+        return {"submitted": True, "photo": photo.public_dict(),
+                "message": "已提交人脸录入，结果以学校服务端为准"}
+
+    def face_image(self, photo_id: str) -> tuple[bytes, str]:
+        return self._require_face_store().read(photo_id)
 
     def update_run(self, body: Mapping[str, Any]) -> dict[str, Any]:
         self.store.update_run(body)
@@ -187,9 +289,72 @@ class WorkbenchAPI:
             raise
 
     def update_schedule(self, body: Mapping[str, Any]) -> dict[str, Any]:
-        self.store.update_schedule(body)
+        patch = dict(body)
+        current = self.store.config
+        mode_raw = patch.get("mode", current.schedule_mode)
+        mode = str(mode_raw or "").strip().lower()
+        if mode == "history":
+            raw_items = patch.get("historyItems", patch.get("historyIds"))
+            if raw_items is None:
+                if "historyId" in patch:
+                    legacy_id = str(patch.get("historyId") or "").strip()
+                    raw_items = [{"id": legacy_id, "title": str(patch.get("historyTitle") or "")}] if legacy_id else []
+                else:
+                    raw_items = [{"id": record_id, "title": title}
+                                 for record_id, title in current.schedule_history_items]
+                    if not raw_items and current.schedule_history_id:
+                        raw_items = [{"id": current.schedule_history_id,
+                                      "title": current.schedule_history_title}]
+            if not isinstance(raw_items, (list, tuple)):
+                raise ValidationError("historyItems 必须是历史成绩列表")
+            normalized: list[tuple[str, str]] = []
+            seen: set[str] = set()
+            for item in raw_items:
+                if isinstance(item, Mapping):
+                    record_id = str(item.get("id") or "").strip()
+                    old_title = str(item.get("title") or "").strip()
+                elif isinstance(item, str):
+                    record_id, old_title = item.strip(), ""
+                else:
+                    raise ValidationError("历史成绩条目格式不正确")
+                if not record_id or record_id in seen:
+                    continue
+                seen.add(record_id)
+                normalized.append((record_id, old_title))
+            if not normalized:
+                raise ValidationError("请至少选择一条可复现的历史成绩")
+            if len(normalized) > SCHEDULE_HISTORY_LIMIT:
+                raise ValidationError(f"定时复现最多同时选择 {SCHEDULE_HISTORY_LIMIT} 条历史成绩")
+            canonical = []
+            for record_id, old_title in normalized:
+                try:
+                    detail = self.run_history.require_replayable(record_id)
+                except AppError as exc:
+                    raise AppError(f"历史成绩《{old_title or '所选记录'}》不能用于定时复现：{exc.message}",
+                                   code=exc.code, status=exc.status) from exc
+                canonical.append({"id": str(detail["id"]),
+                                  "title": str(detail.get("taskName") or old_title or "历史跑步记录")})
+            # 每次从界面保存都按当前账号重新核验全部所选记录并记录归属，账号切换后不能沿用旧账号计划。
+            patch.pop("historyIds", None)
+            patch["mode"] = "history"
+            patch["historyItems"] = canonical
+            patch["historyId"] = canonical[0]["id"]
+            patch["historyTitle"] = canonical[0]["title"]
+            patch["historyOwner"] = current.schedule_owner
+        self.store.update_schedule(patch)
+        scheduler_status = None
+        if self.scheduler is not None:
+            scheduler_status = self.scheduler.reschedule()
         return {"config": self.config_view(),
-                "scheduler": self.scheduler.status() if self.scheduler else None}
+                "scheduler": scheduler_status}
+
+    def run_schedule_now(self, _body: Mapping[str, Any]) -> dict[str, Any]:
+        if self.scheduler is None:
+            raise AppError("定时任务未启用", code="scheduler_error", status=500)
+        if self.batch is not None and self.batch.running:
+            raise BusyError()
+        job = self.scheduler.run_now()
+        return {"job": job, "scheduler": self.scheduler.status()}
 
     def history_data(self, query: Mapping[str, list[str]]) -> dict[str, Any]:
         if self.history is None:
@@ -238,7 +403,7 @@ class WorkbenchAPI:
             source = body.get("source", "amap")
             if source not in {"local", "amap"}:
                 raise ValidationError("地图选点路线来源仅支持 local / amap")
-            include_checkpoints = body.get("include_task_checkpoints", False)
+            include_checkpoints = body.get("include_task_checkpoints", True)
             if not isinstance(include_checkpoints, bool):
                 raise ValidationError("include_task_checkpoints 必须是布尔值")
             plan = self.manager.apply_waypoints(
@@ -298,10 +463,14 @@ class WorkbenchAPI:
     def accounts_view(self) -> dict[str, Any]:
         profiles = self.accounts.list() if self.accounts is not None else []
         own = str(self.store.config.username or "").strip().casefold()
+        photos = {photo.id: photo for photo in self.face_store.list()} if self.face_store is not None else {}
         accounts = []
         for item in profiles:
             public = item.public_dict()
             public["isMainAccount"] = bool(own and item.username.strip().casefold() == own)
+            assigned = photos.get(item.face_photo_id) if item.face_photo_id else None
+            public["facePhotoAvailable"] = assigned is not None
+            public["facePhotoUsable"] = bool(assigned and assigned.usable)
             accounts.append(public)
         return {"accounts": accounts,
                 "batch": self.batch.status() if self.batch is not None else None}
@@ -329,7 +498,82 @@ class WorkbenchAPI:
         gender = body.get("gender")
         if gender not in (None, "female", "male"):
             raise ValidationError("gender 仅支持 female / male")
-        return {"batch": self.batch.start(gender)}
+        allow_face_enroll = body.get("allowFaceEnroll", False)
+        if not isinstance(allow_face_enroll, bool):
+            raise ValidationError("allowFaceEnroll 必须是布尔值")
+        return {"batch": self.batch.start(gender, allow_face_enroll=allow_face_enroll)}
+
+    def stop_batch(self, _body: Mapping[str, Any]) -> dict[str, Any]:
+        if self.batch is None:
+            raise AppError("批量任务未启用", code="batch_error", status=500)
+        return {"batch": self.batch.stop_after_current()}
+
+    def assign_account_face(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        if self.accounts is None:
+            raise AppError("批量账号未启用", code="accounts_error", status=500)
+        if self.batch is not None and self.batch.running:
+            raise BusyError()
+        username = str(body.get("username") or "").strip()
+        if not username:
+            raise ValidationError("账号不能为空")
+        raw_photo_id = body.get("photoId")
+        if raw_photo_id is not None and not isinstance(raw_photo_id, str):
+            raise ValidationError("照片 id 必须是字符串")
+        photo_id = raw_photo_id or None
+        if photo_id is not None:
+            store = self._require_face_store()
+            photo = next((item for item in store.list() if item.id == photo_id), None)
+            if photo is None:
+                raise AppError("所选照片不存在或已被删除", code="face_not_found", status=404)
+            if not photo.usable:
+                raise PlanError("这张照片不在学校要求的 10–250 KB 范围内；请先压缩或更换照片",
+                                code="face_photo_size_invalid", status=422)
+        profile = self.accounts.set_face_photo(username, photo_id)
+        if photo_id:
+            self.manager.log_event(
+                f"[FACE] 已为批量账号 {profile.username} 指定照片 #{photo_id[:8]}，仅该账号可使用")
+        else:
+            self.manager.log_event(f"[FACE] 已取消批量账号 {profile.username} 的人脸照片指定")
+        return self.accounts_view()
+
+    def enroll_account_face(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        """仅按用户点击，为某个批量账号提交它自己指定的照片；不自动轮询开跑。"""
+        if self.accounts is None or self.batch is None:
+            raise AppError("批量账号未启用", code="accounts_error", status=500)
+        self._ensure_face_idle()
+        username = str(body.get("username") or "").strip()
+        profile = self.accounts.find(username)
+        if profile is None:
+            raise AppError("账号不存在", code="account_not_found", status=404)
+        store = self._require_face_store()
+        if not profile.face_photo_id:
+            raise PlanError(
+                f"批量账号 {profile.username} 尚未指定照片；请先从本机照片池为它指定一张本人照片",
+                code="face_photo_required", status=422)
+        photo = next((item for item in store.list() if item.id == profile.face_photo_id), None)
+        if photo is None:
+            raise PlanError(
+                f"批量账号 {profile.username} 指定的照片已不在本机；请重新指定一张本人照片",
+                code="face_photo_required", status=422)
+        if not photo.usable:
+            raise PlanError("这张照片不在学校要求的 10–250 KB 范围内；请先压缩或更换照片",
+                            code="face_photo_size_invalid", status=422)
+        _loaded, face_b64 = store.payload(photo.id)
+        isolated = self.batch.config_for_profile(
+            self.store.config, profile, allow_face_enroll=False)
+        client = EasyRunClient(lambda: isolated)
+        client.set_logger(self.manager.log_event)
+        client.face_enroll(face_b64, device_id=profile.device_id,
+                           device_name=profile.device_name)
+        try:
+            store.mark_enrolled(enrollment_scope(profile.school_id, profile.username), photo.id)
+        except Exception as exc:
+            self.manager.log_event(f"[WARN] 批量账号人脸录入登记写入失败：{exc}")
+        self.manager.log_event(
+            f"[FACE] 已手动为批量账号 {profile.username} 提交照片 #{photo.id[:8]} 的录入")
+        return {"submitted": True, "username": profile.username,
+                "photo": photo.public_dict(),
+                "message": "已提交该账号指定照片的录入，是否通过以学校服务端为准"}
 
     def plan(self, body: Mapping[str, Any]) -> dict[str, Any]:
         refresh_task = body.get("refresh_task", False)
@@ -369,6 +613,10 @@ class WorkbenchAPI:
             except (TypeError, ValueError):
                 after = 0
             return self.state(after)
+        if method == "GET" and path == "/api/faces":
+            return self.faces_view()
+        if method == "GET" and path == "/api/faces/status":
+            return self.face_status()
         routes = {
             ("POST", "/api/config"): self.update_run,
             ("POST", "/api/school"): self.select_school,
@@ -383,6 +631,7 @@ class WorkbenchAPI:
             ("POST", "/api/amap/key"): self.set_amap_key,
             ("POST", "/api/route/source"): self.set_route_source,
             ("POST", "/api/schedule"): self.update_schedule,
+            ("POST", "/api/schedule/run-now"): self.run_schedule_now,
             ("POST", "/api/history/apply"): self.apply_history_settings,
             ("POST", "/api/remote-history/detail"): self.remote_history_detail,
             ("POST", "/api/replay"): self.replay_history,
@@ -390,7 +639,14 @@ class WorkbenchAPI:
             ("POST", "/api/amap/map"): self.amap_map,
             ("POST", "/api/accounts/add"): self.add_account,
             ("POST", "/api/accounts/delete"): self.delete_account,
+            ("POST", "/api/accounts/face"): self.assign_account_face,
+            ("POST", "/api/accounts/face/enroll"): self.enroll_account_face,
             ("POST", "/api/batch/start"): self.start_batch,
+            ("POST", "/api/batch/stop"): self.stop_batch,
+            ("POST", "/api/faces"): self.add_face,
+            ("POST", "/api/faces/delete"): self.delete_face,
+            ("POST", "/api/faces/settings"): self.set_face_settings,
+            ("POST", "/api/faces/enroll"): self.enroll_face,
         }
         handler = routes.get((method, path))
         if handler is None:

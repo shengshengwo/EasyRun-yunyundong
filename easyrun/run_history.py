@@ -1,13 +1,18 @@
-"""学校服务端历史记录：读取列表/原始轨迹点并做边界校验。
+"""学校服务端历史记录：读取列表/原始轨迹点并做边界校验，附带本机只读快照。
 
-本模块不写任何数据，也不生成轨迹；返回的原始点用于展示与按原记录复现。
+只读快照用于学校接口暂时不可达时保留上次成功读取的历史；不生成轨迹，
+原始点仍用于展示与按原记录复现。
 """
 from __future__ import annotations
 
 import json
 import math
+import os
 import re
+import tempfile
+import threading
 import time
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from .errors import AppError, ProtocolError, ValidationError
@@ -167,8 +172,55 @@ def _normalize_manage(value: Any) -> list[dict[str, str]]:
 
 
 class RunHistoryService:
-    def __init__(self, client: EasyRunClient) -> None:
+    def __init__(self, client: EasyRunClient,
+                 snapshot_path: str | Path | None = None) -> None:
         self.client = client
+        self.snapshot_path = Path(snapshot_path) if snapshot_path else None
+        self._snapshot_lock = threading.RLock()
+
+    def _read_snapshot(self) -> dict[str, Any]:
+        if self.snapshot_path is None:
+            return {}
+        with self._snapshot_lock:
+            try:
+                raw = json.loads(self.snapshot_path.read_text("utf-8"))
+            except (OSError, ValueError):
+                return {}
+        if not isinstance(raw, dict):
+            return {}
+        records = raw.get("records")
+        details = raw.get("details")
+        return {
+            "savedAt": str(raw.get("savedAt") or ""),
+            "records": records if isinstance(records, list) else [],
+            "details": details if isinstance(details, dict) else {},
+        }
+
+    def _write_snapshot(self, records: list[dict[str, Any]],
+                        details: Mapping[str, Any]) -> None:
+        if self.snapshot_path is None:
+            return
+        self.snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+        saved_at = time.strftime("%Y-%m-%d %H:%M:%S")
+        payload = {"version": 1, "savedAt": saved_at,
+                   "records": records, "details": dict(details)}
+        with self._snapshot_lock:
+            fd, temporary = tempfile.mkstemp(
+                prefix=self.snapshot_path.name + ".", suffix=".tmp",
+                dir=str(self.snapshot_path.parent))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                    json.dump(payload, stream, ensure_ascii=False, indent=2)
+                    stream.write("\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, self.snapshot_path)
+            except Exception:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+                raise
 
     @staticmethod
     def _validated(response: Any, action: str) -> Mapping[str, Any]:
@@ -189,7 +241,16 @@ class RunHistoryService:
         return rid
 
     def list(self) -> dict[str, Any]:
-        response = self._validated(self.client.history_records(), "读取学校历史")
+        try:
+            response = self._validated(self.client.history_records(), "读取学校历史")
+        except AppError as exc:
+            snapshot = self._read_snapshot()
+            if snapshot.get("records"):
+                return {"records": snapshot["records"],
+                        "count": len(snapshot["records"]),
+                        "snapshot": True, "snapshotAt": snapshot.get("savedAt", ""),
+                        "warning": exc.message}
+            raise
         seen: set[str] = set()
         records: list[dict[str, Any]] = []
         for raw in _iter_record_dicts(response.get("data")):
@@ -199,11 +260,23 @@ class RunHistoryService:
             seen.add(item["id"])
             records.append(item)
         records.sort(key=lambda item: (item["sortTime"], item["id"]), reverse=True)
-        return {"records": records, "count": len(records)}
+        try:
+            self._write_snapshot(records, self._read_snapshot().get("details", {}))
+        except OSError:
+            pass
+        return {"records": records, "count": len(records), "snapshot": False}
 
     def detail(self, record_id: Any) -> dict[str, Any]:
         rid = self.clean_id(record_id)
-        response = self._validated(self.client.history_record(rid), "读取历史轨迹")
+        try:
+            response = self._validated(self.client.history_record(rid), "读取历史轨迹")
+        except AppError as exc:
+            snapshot = self._read_snapshot()
+            cached = snapshot.get("details", {}).get(rid)
+            if isinstance(cached, Mapping):
+                return {**cached, "snapshot": True,
+                        "snapshotAt": snapshot.get("savedAt", ""), "warning": exc.message}
+            raise
         data = response.get("data")
         if not isinstance(data, Mapping):
             raise ProtocolError("读取历史轨迹失败：服务端未返回记录详情", code="history_failed", status=502)
@@ -226,7 +299,7 @@ class RunHistoryService:
         manage_list = _normalize_manage(data.get("manageList"))
         marked_count = sum(1 for item in manage_list if item["marked"] == "Y")
         repair = str(data.get("remake") or "").strip()
-        return {
+        result = {
             **summary,
             "points": points,
             "pointCount": len(points),
@@ -240,6 +313,14 @@ class RunHistoryService:
                 else ("该记录包含格式异常的轨迹点，无法保证原样复现" if invalid else "")
             ),
         }
+        try:
+            snapshot = self._read_snapshot()
+            details = dict(snapshot.get("details", {}))
+            details[rid] = result
+            self._write_snapshot(snapshot.get("records", []), details)
+        except OSError:
+            pass
+        return {**result, "snapshot": False}
 
     @staticmethod
     def replay_points(detail: Mapping[str, Any]) -> list[dict[str, str]]:

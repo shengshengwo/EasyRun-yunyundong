@@ -16,8 +16,8 @@ from ..config import AppConfig
 from ..errors import AuthError, PlanError, ProtocolError
 from ..models import TaskCard, TaskRules
 from ..schools import endpoint_candidates
-from .codec import (APPSECRET, APP_VERSION, DEFAULT_MAPI_URL, SYS_VERSION, USER_AGENT,
-                    build_envelope, decode_response)
+from .codec import (APPSECRET, APP_VERSION, DEFAULT_MAPI_URL, build_envelope, decode_response,
+                    platform_identity)
 
 Logger = Callable[[str], None]
 ConfigProvider = Callable[[], AppConfig]
@@ -130,10 +130,11 @@ class EasyRunClient:
         sign_source = (f"platform={config.platform}&utc={now}&uuid={request_uuid}"
                        f"&appsecret={APPSECRET}")
         sign = hashlib.md5(sign_source.encode("utf-8")).hexdigest()
+        sys_version, user_agent = platform_identity(config.platform)
         headers = {
             "deviceid": device_id or config.deviceid,
-            "user-agent": USER_AGENT,
-            "sysversion": SYS_VERSION,
+            "user-agent": user_agent,
+            "sysversion": sys_version,
             "content-type": "application/json",
             "version": APP_VERSION,
             "isapp": "app",
@@ -148,7 +149,7 @@ class EasyRunClient:
         }
         data = json.dumps(build_envelope(payload, gzip_body=gzip_body),
                           separators=(",", ":")).encode("utf-8")
-        self._log(f"→ {path}")
+        self._log(f"[NET] → {path}")
         last_problem = ""
         for index, candidate in enumerate(candidates):
             url = candidate.rstrip("/") + "/" + path.lstrip("/")
@@ -179,7 +180,7 @@ class EasyRunClient:
                 continue
             shown = json.dumps(response, ensure_ascii=False)
             shown = re.sub(r'("token"\s*:\s*")[^"]*(")', r"\1***\2", shown)
-            self._log(f"← {shown[:180]}")
+            self._log(f"[NET] ← {shown[:180]}")
             return response
         raise ProtocolError(f"接口地址不可用：{last_problem or '未知错误'}", code="bad_endpoint")
 
@@ -232,9 +233,14 @@ class EasyRunClient:
             id=str(task_id), name=str(task.get("raName") or "跑步任务"),
             run_type=str(task.get("raType") or ""), run_area=str(task.get("raRunArea") or ""),
             school_id=str(task.get("schoolId") or config.school_id),
-            checkpoints=tuple(checkpoints), today_km=str(data.get("distance") or "0"),
-            qualified=str(data.get("qualifiedCount") or "0"),
-            target=str(data.get("raTargetNum") or "--"),
+            checkpoints=tuple(checkpoints),
+            # 这些是学校任务周期的累计/目标值；dayKm 是单日计入上限，不是今日已跑。
+            period_km=str(data.get("distance") or "0"),
+            qualified_count=str(data.get("qualifiedCount") or "0"),
+            target_count=str(data.get("raTargetNum") or "--"),
+            target_km=str(data.get("totalMileage") or task.get("raMileageNum") or "--"),
+            day_limit_km=str(task.get("dayKm") or "--"),
+            run_face_status=str(task.get("runFaceStatus") or "").strip().upper(),
             rules=rules,
             raw=task,
         )
@@ -248,15 +254,52 @@ class EasyRunClient:
                                 code="start_failed", status=502)
         return response["data"]
 
+    # ── 刷脸跑：状态、录入与跑中抽查比对 ─────────────────────────────
+    def face_status(self, run_area: str, *, device_id: str | None = None,
+                    device_name: str | None = None) -> str:
+        response = self._call("/run/getRlStatus", {"raRunArea": str(run_area)},
+                              device_id=device_id, device_name=device_name)
+        if _code(response) != 200 or not isinstance(response.get("data"), Mapping):
+            raise ProtocolError(f"获取人脸核验状态失败：{_message(response, '服务端未返回状态')}",
+                                code="face_status_failed", status=502)
+        raw = response["data"].get("runFaceStudentStatus")
+        if raw is None or str(raw).strip() == "":
+            raise ProtocolError("人脸核验状态缺失", code="bad_response")
+        return str(raw).strip().upper()
+
+    def face_enroll(self, face_base64: str, *, device_id: str | None = None,
+                    device_name: str | None = None) -> Mapping[str, Any]:
+        if not face_base64:
+            raise ValueError("face_base64 must not be empty")
+        response = self._call("/run/appFace/runFaceInfo",
+                              {"faceBaseData": face_base64},
+                              device_id=device_id, device_name=device_name)
+        if _code(response) != 200:
+            raise ProtocolError(f"提交人脸录入失败：{_message(response, '服务端拒绝')}",
+                                code="face_enroll_failed", status=502)
+        return response
+
+    def face_compare(self, face_base64: str, record_id: str, *, device_id: str | None = None,
+                     device_name: str | None = None) -> Any:
+        if not face_base64 or not record_id:
+            raise ValueError("face_base64 and record_id must not be empty")
+        return self._call("/run/appFace/runFaceInfoComparison",
+                          {"faceBaseData": face_base64, "recordId": str(record_id)},
+                          device_id=device_id, device_name=device_name)
+
     def split_points(self, points: Sequence[Mapping[str, Any]], meta: Mapping[str, Any], *,
                      device_id: str | None = None,
-                     device_name: str | None = None) -> Mapping[str, Any]:
+                     device_name: str | None = None,
+                     previous: Mapping[str, Any] | None = None) -> Mapping[str, Any]:
         if not points:
             raise ValueError("points must not be empty")
         strides = float(meta.get("strides") or 0.8)
         cadence = float(meta.get("cad", 170))
-        mileage = float(points[-1]["runMileage"]) - float(points[0]["runMileage"])
-        elapsed = float(points[-1]["runTime"]) - float(points[0]["runTime"])
+        baseline = points[0] if previous is None else previous
+        mileage = float(points[-1]["runMileage"]) - float(baseline["runMileage"])
+        elapsed = float(points[-1]["runTime"]) - float(baseline["runTime"])
+        if mileage <= 0 or elapsed <= 0:
+            raise ValueError("split segment must advance mileage and elapsed time")
         if meta.get("runSteps") is not None:
             try:
                 run_steps = round(float(meta["runSteps"]), 2)
@@ -267,7 +310,7 @@ class EasyRunClient:
             run_steps = random.uniform(cadence, cadence + 8)
         payload = {
             "StepNumber": int(mileage / strides), "a": 0, "b": None, "c": None,
-            "mileage": mileage, "orientationNum": 0,
+            "mileage": mileage, "orientationNum": int(meta.get("orientationNum") or 0),
             "runSteps": run_steps, "cardPointList": list(points),
             "simulateNum": 0, "time": elapsed, "crsRunRecordId": meta["crsRunRecordId"],
             "speeds": meta.get("speeds", "5.50"), "schoolId": meta.get("schoolId", 100),
@@ -287,6 +330,15 @@ class EasyRunClient:
             raise ProtocolError(f"结束上传失败：{_message(response, '服务端拒绝')}",
                                 code="finish_failed", status=502)
         return response
+
+    def is_standard(self, payload: Mapping[str, Any], *, device_id: str | None = None,
+                    device_name: str | None = None) -> Mapping[str, Any]:
+        """与参考客户端一致：finish 前用同一份 payload 调一次校验接口。
+
+        该接口的返回不作为最终成绩依据；最终结果仍以 /run/finish 的 msg 为准。
+        """
+        return self._call("/run/isStandard", payload, device_id=device_id,
+                          device_name=device_name)
 
     # ── 学校历史记录（只读取；复现由 RunManager 统一占用执行槽位） ──────────
     def _history_table(self) -> str:

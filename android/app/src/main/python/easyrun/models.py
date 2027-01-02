@@ -201,9 +201,13 @@ class TaskCard:
     run_area: str
     school_id: str
     checkpoints: tuple[tuple[float, float], ...]
-    today_km: str = "0"
-    qualified: str = "0"
-    target: str = "--"
+    # 前四项来自 getHomeRunInfo 的任务周期累计/目标，不是“今日”数据。
+    period_km: str = "0"
+    qualified_count: str = "0"
+    target_count: str = "--"
+    target_km: str = "--"
+    day_limit_km: str = "--"
+    run_face_status: str = ""
     rules: TaskRules | None = None
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
 
@@ -211,8 +215,10 @@ class TaskCard:
         return {
             "id": self.id, "name": self.name, "runType": self.run_type,
             "runArea": self.run_area, "schoolId": self.school_id,
-            "todayKm": self.today_km, "qualified": self.qualified,
-            "target": self.target,
+            "periodKm": self.period_km, "qualifiedCount": self.qualified_count,
+            "targetCount": self.target_count, "targetKm": self.target_km,
+            "dayLimitKm": self.day_limit_km,
+            "runFaceStatus": self.run_face_status,
             "rules": self.rules.public_dict() if self.rules else None,
             "checkpoints": [{"lon": lon, "lat": lat} for lon, lat in self.checkpoints],
         }
@@ -228,12 +234,15 @@ class TrackPoint:
     timestamp: int
     cadence: float = 0.0
 
-    def to_payload(self) -> dict[str, Any]:
+    def to_payload(self, *, start_epoch: int | None = None) -> dict[str, Any]:
+        # 计划可能在开跑前几十秒就生成；真正上报时由执行器按服务端的
+        # recordStartTime 重新锚定 ts，避免点位时间早于跑步记录开始时间。
+        timestamp = self.timestamp if start_epoch is None else start_epoch + self.run_time
         return {
             "point": f"{self.lon:.8f},{self.lat:.8f}", "runStatus": "1",
             "speed": f"{self.speed:.2f}", "isFence": "Y", "isMock": False,
             "runMileage": f"{self.run_mileage:.4f}", "runTime": str(self.run_time),
-            "ts": str(self.timestamp),
+            "ts": str(timestamp),
         }
 
     def public_dict(self) -> dict[str, Any]:

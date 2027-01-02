@@ -23,6 +23,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JsResult;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -36,6 +37,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.Locale;
+import java.util.ArrayList;
 
 /**
  * 原生外壳：没有改写 EasyRun 的前端，把原有本地工作台加载进移动端 WebView。
@@ -45,6 +47,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "EasyRunActivity";
     private static final String WEB_TAG = "EasyRunWeb";
     private static final int REQUEST_NOTIFICATIONS = 17800;
+    private static final int REQUEST_FILE_CHOOSER = 17801;
 
     private View root;
     private WebView webView;
@@ -62,6 +65,7 @@ public class MainActivity extends Activity {
     private boolean pageFailed;
     private boolean backendFailure;
     private AlertDialog jsDialog;
+    private ValueCallback<Uri[]> pendingFileChooser;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -277,7 +281,60 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             WebChromeClient.FileChooserParams params) {
+                if (pendingFileChooser != null) {
+                    pendingFileChooser.onReceiveValue(null);
+                }
+                pendingFileChooser = callback;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(Intent.createChooser(
+                            intent, getString(R.string.face_photo_chooser_title)),
+                            REQUEST_FILE_CHOOSER);
+                } catch (ActivityNotFoundException error) {
+                    pendingFileChooser = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this,
+                            R.string.file_chooser_unavailable, Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
         });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_FILE_CHOOSER) {
+            return;
+        }
+        ValueCallback<Uri[]> callback = pendingFileChooser;
+        pendingFileChooser = null;
+        if (callback == null) {
+            return;
+        }
+        if (resultCode != RESULT_OK || data == null) {
+            callback.onReceiveValue(null);
+            return;
+        }
+        ArrayList<Uri> selected = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int index = 0; index < clip.getItemCount(); index += 1) {
+                Uri uri = clip.getItemAt(index).getUri();
+                if (uri != null) selected.add(uri);
+            }
+        } else if (data.getData() != null) {
+            selected.add(data.getData());
+        }
+        callback.onReceiveValue(selected.isEmpty()
+                ? null : selected.toArray(new Uri[0]));
     }
 
     private void showJsDialog(AlertDialog.Builder builder, JsResult result) {
@@ -505,6 +562,10 @@ public class MainActivity extends Activity {
                 jsDialog.dismiss();
             }
             jsDialog = null;
+        }
+        if (pendingFileChooser != null) {
+            pendingFileChooser.onReceiveValue(null);
+            pendingFileChooser = null;
         }
         if (webView != null) {
             webView.stopLoading();

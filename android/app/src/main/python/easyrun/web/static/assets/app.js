@@ -23,6 +23,12 @@ import {
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EMPTY_IMAGE_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+const LOG_TAG_LABELS = {
+  BOOT: '启动', AUTH: '登录', DEV: '设备', PLAN: '路线', RUN: '开始', SPLIT: '轨迹',
+  FACE: '人脸', DONE: '完成', UNQUALIFIED: '未合格', FAIL: '失败', WARN: '注意',
+  ROUTE: '路线', REPLAY: '复现', SCHED: '定时', NET: '网络', BATCH: '批量',
+};
+const LOG_NETWORK_STORAGE_KEY = 'easyrun.showNetworkLogs';
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
@@ -46,6 +52,7 @@ const state = {
   logs: [],
   nextLogIndex: 0,
   logExpanded: false,
+  showNetworkLogs: false,
   planStatus: 'loading',
   planError: '',
   planErrorCode: '',
@@ -70,8 +77,31 @@ const state = {
   historyStats: null,
   selectedHistory: new Set(),
   schedulerStatus: null,
+  scheduleSaving: false,
+  scheduleRunningNow: false,
+  scheduleHistoryLoading: false,
+  scheduleHistorySelected: new Set(),
   accounts: [],
   batch: null,
+  batchActionBusy: false,
+  accountFaceEnrolling: '',
+  faceItems: [],
+  faceCount: 0,
+  faceUsableCount: 0,
+  faceEnrollmentStale: false,
+  faceLimit: 20,
+  faceMinBytes: 10 * 1024,
+  faceMaxBytes: 250_000,
+  faceSourceMaxBytes: 8 * 1024 * 1024,
+  faceLoading: false,
+  faceUploading: false,
+  faceOptimizing: false,
+  faceEnrollingId: null,
+  faceUploadStatus: '',
+  faceUploadError: '',
+  faceStatus: null,
+  faceStatusLoading: false,
+  faceStatusError: '',
   activePage: 'run',
   mapView: { scale: 1, x: 0, y: 0 },
   customDesign: null,
@@ -84,7 +114,10 @@ const state = {
   customSaving: false,
   customResetting: false,
   historyTab: 'remote',
-  remoteHistory: { records: [], loading: false, loaded: false, error: '' },
+  remoteHistory: {
+    records: [], loading: false, loaded: false, error: '',
+    snapshot: false, snapshotAt: '', warning: '',
+  },
   remoteHistoryRequest: 0,
   selectedRemoteId: null,
   replayDetail: null,
@@ -369,9 +402,32 @@ function currentStatus() {
   return { tone: 'idle', text: '正在连接' };
 }
 
+function currentTask() {
+  return state.task || (state.plan && state.plan.task) || null;
+}
+
+function faceRequirementIssue() {
+  const task = currentTask();
+  if (!task || task.runFaceStatus !== 'Y') return '';
+  if (state.faceUsableCount === 0) {
+    if (state.faceCount > 0) {
+      return '本机人脸照片不在学校要求的 10–250 KB 范围内，请先打开「人脸核验」点击“自动压缩这些照片”';
+    }
+    return '当前跑区需要人脸核验，请先打开「人脸核验」上传至少一张照片';
+  }
+  if (state.faceEnrollmentStale) {
+    return '本机照片已在录入后更换，学校底照仍是之前那张；请先打开「人脸核验」，在当前照片上点“录入这张”重新提交';
+  }
+  return '';
+}
+
+function faceRequirementMissing() {
+  return !!faceRequirementIssue();
+}
+
 function computeEligibility() {
   if (!state.config || !state.draft || !state.config.rules) return null;
-  const task = state.task || (state.plan && state.plan.task);
+  const task = currentTask();
   const available = task && Array.isArray(task.checkpoints) ? task.checkpoints.length : null;
   return evaluateRequirements(state.draft, state.config.gender, state.config.rules, available,
     state.config.taskRules || null, new Date());
@@ -387,13 +443,16 @@ function renderEligibility() {
   }
   const rule = state.config.rules.genders.find((item) => item.id === state.config.gender)
     || state.config.rules.genders[0];
-  banner.dataset.state = check.passed ? 'passed' : 'failed';
-  setOutput('checkTitle', check.passed ? '检查通过' : '检查未通过');
+  const faceBlocked = faceRequirementMissing();
+  const ready = check.passed && !faceBlocked;
+  banner.dataset.state = ready ? 'passed' : 'failed';
+  setOutput('checkTitle', ready ? '检查通过' : '检查未通过');
   setOutput('checkStandardBadge', `${rule.label}标准`);
-  if (check.passed) {
+  if (ready) {
     setOutput('checkSummary', `当前设置符合${rule.label}要求，可以开始跑步。`);
   } else {
-    setOutput('checkSummary', `当前设置未通过，请修正以下 ${check.reasons.length} 项：`);
+    const count = (check.passed ? 0 : check.reasons.length) + (faceBlocked ? 1 : 0);
+    setOutput('checkSummary', `当前还未满足全部条件，请处理以下 ${count} 项：`);
   }
   setOutput('checkRuleLine',
     `至少 ${rule.minMarks} 个打卡点 · 至少 ${rule.minDistanceKm.toFixed(1)} 公里 · `
@@ -417,14 +476,17 @@ function renderEligibility() {
   }
   const list = $('checkReasons');
   list.replaceChildren();
-  if (!check.passed) {
-    for (const reason of check.reasons) {
-      const item = document.createElement('li');
-      item.textContent = reason;
-      list.appendChild(item);
-    }
+  const faceIssue = faceRequirementIssue();
+  const blockers = [
+    ...(check.passed ? [] : check.reasons),
+    ...(faceIssue ? [faceIssue] : []),
+  ];
+  for (const reason of blockers) {
+    const item = document.createElement('li');
+    item.textContent = reason;
+    list.appendChild(item);
   }
-  list.hidden = check.passed;
+  list.hidden = blockers.length === 0;
   document.querySelectorAll('#genderSegmented button').forEach((button) => {
     button.classList.toggle('active', button.dataset.gender === state.config.gender);
     button.disabled = !!(state.job && state.job.status === 'running');
@@ -438,15 +500,22 @@ function renderStatus() {
 }
 
 function renderTask() {
-  const task = state.task || (state.plan && state.plan.task);
+  const task = currentTask();
   setOutput('taskName', task ? task.name : '尚未同步');
-  setOutput('taskIdText', task && task.id ? `任务 ID ${task.id}` : '等待任务卡');
-  setOutput('heroTodayKm', task && task.todayKm !== undefined && task.todayKm !== '' ? task.todayKm : '--');
-  setOutput('heroQualified', task && task.qualified !== undefined && task.qualified !== '' ? task.qualified : '--');
-  setOutput('heroTarget', task && task.target ? `目标 ${task.target} 次` : '目标 -- 次');
+  setOutput('taskIdText', task && task.id
+    ? `任务 ID ${task.id}${task.runFaceStatus === 'Y' ? ' · 需人脸核验' : ''}`
+    : '等待任务卡');
+  setOutput('heroPeriodKm', task && task.periodKm !== undefined && task.periodKm !== '' ? task.periodKm : '--');
+  setOutput('heroQualifiedCount',
+    task && task.qualifiedCount !== undefined && task.qualifiedCount !== '' ? task.qualifiedCount : '--');
+  const targetKm = task && task.targetKm && task.targetKm !== '--' ? task.targetKm : '';
+  setOutput('heroPeriodNote', targetKm ? `本期累计 · 目标 ${targetKm} km` : '学校任务卡累计');
+  setOutput('heroTarget', task && task.targetCount ? `本期目标 ${task.targetCount} 次` : '目标 -- 次');
   const taskChip = $('taskChip');
   if (task && task.id) {
-    taskChip.title = `${task.name} · ${task.id}`;
+    const dayLimit = task.dayLimitKm && task.dayLimitKm !== '--'
+      ? ` · 单日计入上限 ${task.dayLimitKm} km` : '';
+    taskChip.title = `${task.name} · ${task.id}${task.runFaceStatus === 'Y' ? ' · 需人脸核验' : ''}${dayLimit}`;
   } else {
     taskChip.removeAttribute('title');
   }
@@ -485,6 +554,12 @@ function renderStartButton() {
   } else if (check && !check.passed) {
     mode = 'blocked'; disabled = true; text = '检查未通过';
     actionNote = `还有 ${check.reasons.length} 项未达标，请按上方提示调整`;
+  } else if (faceRequirementMissing()) {
+    mode = 'blocked'; disabled = true;
+    text = state.faceUsableCount === 0
+      ? (state.faceCount > 0 ? '先优化人脸照片' : '先上传人脸照片')
+      : '先更新人脸底照';
+    actionNote = faceRequirementIssue();
   } else if (state.planStatus === 'updating' || state.planStatus === 'loading') {
     disabled = true; loading = true; text = '正在生成路线';
     actionNote = '参数保存后，预览会同步更新';
@@ -725,8 +800,8 @@ function renderProgress() {
   if (job.kind === 'replay') {
     const replayTotal = Math.max(0, Number(job.totalPoints) || 0);
     const replayDone = Math.max(0, Number(job.progressPoints) || 0);
-    const record = job.recordId ? ` · 新记录 ${job.recordId}` : '';
-    const source = job.sourceRecordId ? `来源记录 ${job.sourceRecordId}` : '历史记录';
+    const record = job.recordId ? ' · 已创建新的学校记录' : '';
+    const source = job.sourceTitle ? `历史成绩《${job.sourceTitle}》` : '所选历史成绩';
     if (job.status === 'running') {
       card.dataset.state = 'running';
       setOutput('progressEyebrow', '正在复现');
@@ -754,7 +829,7 @@ function renderProgress() {
       setOutput('progressTitle', '复现未完成');
       setOutput('progressCount', `${replayDone} / ${replayTotal}`);
       $('progressBar').style.width = `${replayTotal ? Math.max(3, Math.min(100, (replayDone / replayTotal) * 100)) : 12}%`;
-      setOutput('progressMessage', `${source}${record} · ${job.message || '复现失败'}${job.errorCode ? ` · ${job.errorCode}` : ''}`);
+      setOutput('progressMessage', `${source}${record} · ${job.message || '复现失败'}`);
     }
     return;
   }
@@ -917,6 +992,58 @@ function logTone(tag) {
   return 'info';
 }
 
+function parseLogMessage(message) {
+  const raw = String(message || '');
+  const match = raw.match(/^\[([A-Z]+)\]\s*(.*)$/s);
+  return { raw, tag: match ? match[1] : 'NET', text: match ? match[2] : raw };
+}
+
+function logTagLabel(tag) {
+  return LOG_TAG_LABELS[tag] || tag || '信息';
+}
+
+function logTimeFromJob(job) {
+  if (!job || !job.finishedAt) return '--:--:--';
+  const moment = new Date(job.finishedAt);
+  if (Number.isNaN(moment.getTime())) return '--:--:--';
+  return moment.toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+function finalJobSummary() {
+  const job = state.job;
+  if (!job || job.status === 'running' || job.status === 'idle') return null;
+  const replay = job.kind === 'replay';
+  const finished = logTimeFromJob(job);
+  if (job.status === 'succeeded') {
+    return {
+      tone: 'done', label: replay ? '复现结果' : '本次结果', tag: '完成', time: finished,
+      text: `${replay ? '历史复现完成' : '跑步完成'}${job.message ? `：${job.message}` : ''}`,
+    };
+  }
+  if (job.status === 'unqualified') {
+    return {
+      tone: 'error', label: replay ? '复现结果' : '本次结果', tag: '未合格', time: finished,
+      text: job.message || (replay ? '学校判定本次历史复现未合格' : '学校判定本次跑步成绩未合格'),
+    };
+  }
+  return {
+    tone: 'error', label: replay ? '复现结果' : '本次结果', tag: '未完成', time: finished,
+    text: job.message || '执行没有完成，请查看下方记录',
+  };
+}
+
+function renderLogResult() {
+  const box = $('logResult');
+  if (!box) return;
+  const summary = finalJobSummary();
+  box.hidden = !summary;
+  if (!summary) return;
+  box.dataset.tone = summary.tone === 'error' ? 'error' : 'done';
+  setOutput('logResultLabel', summary.label);
+  setOutput('logResultText', summary.text);
+  setOutput('logResultTime', summary.time && summary.time !== '--:--:--' ? `结束于 ${summary.time}` : '');
+}
+
 function updateLogPill() {
   const pill = $('logToggle');
   const tagNode = $('logPillTag');
@@ -924,26 +1051,55 @@ function updateLogPill() {
   const timeNode = $('logPillTime');
   if (!pill || !tagNode || !messageNode || !timeNode) return;
   const logs = state.logs || [];
-  // 折叠药丸优先展示最近一条步骤日志；NET 原始报文只在展开后的完整日志里查看。
-  const entry = [...logs].reverse().find((item) => !/^\[NET\]/.test(String(item.message || '')))
-    || logs[logs.length - 1] || null;
-  if (!entry) {
-    pill.dataset.tone = 'info';
-    tagNode.textContent = 'BOOT';
-    messageNode.textContent = '等待执行步骤…';
-    timeNode.textContent = '--:--:--';
+  const summary = finalJobSummary();
+  if (summary) {
+    // 最近一次任务已有结果时固定在折叠条和日志顶部，后续路线刷新不能把它冲掉。
+    pill.dataset.tone = summary.tone;
+    pill.dataset.final = 'true';
+    tagNode.textContent = summary.tag;
+    messageNode.textContent = summary.text;
+    timeNode.textContent = summary.time;
+    messageNode.title = summary.text;
   } else {
-    const raw = String(entry.message || '');
-    const match = raw.match(/^\[([A-Z]+)\]\s*(.*)$/s);
-    const tag = match ? match[1] : 'NET';
-    const text = match ? match[2] : raw;
-    pill.dataset.tone = logTone(tag);
-    tagNode.textContent = tag;
-    messageNode.textContent = text || raw;
-    timeNode.textContent = entry.time || '--:--:--';
-    messageNode.title = raw;
+    pill.dataset.final = 'false';
+    // 运行中优先展示最近一条人能看懂的步骤；网络原始报文只在展开后查看。
+    const entry = [...logs].reverse().find((item) => parseLogMessage(item.message).tag !== 'NET')
+    || logs[logs.length - 1] || null;
+    if (!entry) {
+      pill.dataset.tone = 'info';
+      tagNode.textContent = '启动';
+      messageNode.textContent = '等待执行步骤…';
+      timeNode.textContent = '--:--:--';
+      messageNode.title = '';
+    } else {
+      const parsed = parseLogMessage(entry.message);
+      pill.dataset.tone = logTone(parsed.tag);
+      tagNode.textContent = logTagLabel(parsed.tag);
+      messageNode.textContent = parsed.text || parsed.raw;
+      timeNode.textContent = entry.time || '--:--:--';
+      messageNode.title = parsed.raw;
+    }
   }
-  $('logExpandedMeta').textContent = `${logs.length} 条记录 · 实时`;
+  renderLogResult();
+  const useful = logs.filter((item) => parseLogMessage(item.message).tag !== 'NET').length;
+  const network = logs.length - useful;
+  $('logExpandedMeta').textContent = `有用记录 ${useful} 条${network ? ` · 网络明细 ${network} 条` : ''} · 实时`;
+}
+
+function applyLogNetworkPreference() {
+  const dock = $('logDock');
+  if (dock) dock.classList.toggle('hide-network', !state.showNetworkLogs);
+  const toggle = $('showNetworkLogs');
+  if (toggle) toggle.checked = !!state.showNetworkLogs;
+}
+
+function setShowNetworkLogs(enabled) {
+  state.showNetworkLogs = !!enabled;
+  try {
+    window.localStorage.setItem(LOG_NETWORK_STORAGE_KEY, state.showNetworkLogs ? '1' : '0');
+  } catch (_error) { /* 本地存储不可用时仅本次会话生效。 */ }
+  applyLogNetworkPreference();
+  updateLogPill();
 }
 
 function setLogExpanded(expanded) {
@@ -953,7 +1109,7 @@ function setLogExpanded(expanded) {
   dock.classList.toggle('open', state.logExpanded);
   dock.dataset.open = state.logExpanded ? 'true' : 'false';
   $('logToggle').setAttribute('aria-expanded', state.logExpanded ? 'true' : 'false');
-  $('logToggle').setAttribute('aria-label', state.logExpanded ? '收起完整执行日志' : '展开完整执行日志');
+  $('logToggle').setAttribute('aria-label', state.logExpanded ? '收起执行步骤与结果' : '展开执行步骤与结果');
   $('logPillActionText').textContent = state.logExpanded ? '收起' : '展开';
   $('logBackdrop').hidden = !state.logExpanded;
   updateLogPill();
@@ -975,7 +1131,7 @@ function appendLogs(entries, reset = false) {
   if (reset && !entries.length) {
     const empty = document.createElement('div');
     empty.className = 'log-empty';
-    empty.textContent = '开始同步后，执行步骤会显示在这里。';
+    empty.textContent = '开始跑步或同步后，关键步骤与结果会显示在这里。';
     list.appendChild(empty);
     updateLogPill();
     return;
@@ -983,22 +1139,19 @@ function appendLogs(entries, reset = false) {
   const empty = list.querySelector('.log-empty');
   if (empty) empty.remove();
   for (const entry of entries) {
-    const message = String(entry.message || '');
-    const match = message.match(/^\[([A-Z]+)\]\s*(.*)$/s);
-    const tag = match ? match[1] : 'NET';
-    const text = match ? match[2] : message;
+    const parsed = parseLogMessage(entry.message);
     const row = document.createElement('div');
-    row.className = 'log-row';
-    row.dataset.tone = logTone(tag);
+    row.className = `log-row${parsed.tag === 'NET' ? ' log-network' : ''}`;
+    row.dataset.tone = logTone(parsed.tag);
     const time = document.createElement('span');
     time.className = 'log-time';
     time.textContent = entry.time || '';
     const label = document.createElement('span');
     label.className = 'log-tag';
-    label.textContent = tag;
+    label.textContent = logTagLabel(parsed.tag);
     const body = document.createElement('span');
     body.className = 'log-message';
-    body.textContent = text;
+    body.textContent = parsed.text;
     row.append(time, label, body);
     list.appendChild(row);
     state.logs.push(entry);
@@ -1019,6 +1172,18 @@ function applyServerState(data, { full = true } = {}) {
     state.historyStats = data.historyStats || null;
     state.schedulerStatus = data.scheduler || null;
     state.batch = data.batch || null;
+    state.faceCount = Number.isInteger(data.faceCount) ? data.faceCount : 0;
+    state.faceUsableCount = Number.isInteger(data.faceUsableCount)
+      ? data.faceUsableCount : state.faceCount;
+    state.faceEnrollmentStale = data.faceEnrollmentStale === true;
+    state.faceLimit = data.faceLimit || 20;
+    state.faceMinBytes = data.faceMinBytes || state.faceMinBytes;
+    state.faceMaxBytes = data.faceMaxBytes || state.faceMaxBytes;
+    if (data.appVersion) {
+      document.querySelectorAll('[data-app-version]').forEach((node) => {
+        node.textContent = `EASYRUN ${data.appVersion}`;
+      });
+    }
     state.nextLogIndex = data.nextLogIndex || 0;
     appendLogs(data.logs || [], true);
   }
@@ -1298,6 +1463,11 @@ async function handleStart() {
     toast(`检查未通过：${check.reasons[0] || '请调整当前设置'}`, 'error');
     return;
   }
+  if (faceRequirementMissing()) {
+    toast(faceRequirementIssue(), 'error', 5200);
+    handleSidePage('face');
+    return;
+  }
   if (state.planStatus === 'error') {
     if (state.planErrorCode === 'auth_failed') openSettings();
     else schedulePlan(0, state.planErrorCode === 'network_error');
@@ -1330,7 +1500,7 @@ async function handleStart() {
 function handleJobFinished(job) {
   if (job.kind === 'replay') {
     if (job.status === 'succeeded') {
-      toast(`复现已完成：来源记录 ${job.sourceRecordId || '--'} → 新记录 ${job.recordId || '--'} · ${job.message || '已完成'}`, 'success', 5200);
+      toast(`复现已完成：${job.sourceTitle ? `《${job.sourceTitle}》` : '所选历史成绩'} · ${job.message || '已完成'}`, 'success', 5200);
     } else if (job.status === 'unqualified') {
       toast(`原始轨迹已上传，但本次结果未合格：${job.message || '请查看结果'}`, 'error', 5600);
     } else if (job.status === 'failed') {
@@ -1367,15 +1537,40 @@ async function poll() {
     const previous = state.job;
     const next = data.job || null;
     state.job = next;
+    updateLogPill();
     if (data.historyStats) state.historyStats = data.historyStats;
     if (data.scheduler) state.schedulerStatus = data.scheduler;
     if (data.batch) {
+      const wasBatchRunning = !!(state.batch && state.batch.running);
       state.batch = data.batch;
+      if (wasBatchRunning !== !!data.batch.running) {
+        renderAccounts();
+        if (wasBatchRunning && !data.batch.running) {
+          toast('批量队列已结束，请在「批量账号」查看每个账号的结果', data.batch.results.some((item) => item.status === 'failed' || item.status === 'unqualified') ? 'error' : 'success', 5200);
+        }
+      }
       renderBatchStatus();
     }
     if (state.activePage === 'schedule' && state.schedulerStatus) renderScheduleStatus();
     if (data.loggedIn !== undefined && state.config && data.loggedIn !== state.config.loggedIn) {
       state.config.loggedIn = data.loggedIn;
+    }
+    const faceCountsChanged = (Number.isInteger(data.faceCount) && data.faceCount !== state.faceCount)
+      || (Number.isInteger(data.faceUsableCount) && data.faceUsableCount !== state.faceUsableCount);
+    const faceStaleChanged = typeof data.faceEnrollmentStale === 'boolean'
+      && data.faceEnrollmentStale !== state.faceEnrollmentStale;
+    if (faceCountsChanged || faceStaleChanged) {
+      if (Number.isInteger(data.faceCount)) state.faceCount = data.faceCount;
+      state.faceUsableCount = Number.isInteger(data.faceUsableCount)
+        ? data.faceUsableCount : state.faceCount;
+      if (typeof data.faceEnrollmentStale === 'boolean') {
+        state.faceEnrollmentStale = data.faceEnrollmentStale;
+      }
+      renderEligibility();
+      if (state.activePage === 'face') {
+        if (faceCountsChanged) void loadFaces(false);
+        else renderFacePage();
+      }
     }
     if (state.activePage === 'history') renderReplayState();
     if (!wasOnline) renderAll();
@@ -1608,7 +1803,7 @@ function populateSettingsForm() {
   renderSettingsBadges();
 }
 
-const OVERLAY_IDS = { settings: 'settingsSheet', customroute: 'customRouteSheet', history: 'historySheet', schedule: 'scheduleSheet', accounts: 'accountsSheet' };
+const OVERLAY_IDS = { settings: 'settingsSheet', customroute: 'customRouteSheet', history: 'historySheet', schedule: 'scheduleSheet', accounts: 'accountsSheet', face: 'faceSheet' };
 function activatePage(page) {
   state.activePage = page;
   Object.values(OVERLAY_IDS).forEach((id) => {
@@ -2060,8 +2255,8 @@ function renderCustomRoutePage() {
   $('customCheckpointPolicyHint').textContent = includeCheckpoints
     ? '已开启：把离任务点最近的已选途经点吸附到任务点，尽量保持你画出的形状；途经点不足时才会在最近路段补入任务点。'
     : (defaultActive
-      ? '关闭（默认）：当前仍是系统默认路线；应用自定义路线后只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响合格判定。'
-      : '关闭（默认）：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。');
+      ? '已手动关闭：当前仍是系统默认路线；应用自定义路线后只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响合格判定。'
+      : '已手动关闭：只按你添加的途经点闭合，不追加、不吸附任务打卡点，可能影响学校对合格的判定。');
   $('customLegendTaskLabel').textContent = includeCheckpoints || defaultActive
     ? '任务必踩点' : '任务打卡点（参考）';
   $('customLegendWayLabel').textContent = applied && includeCheckpoints
@@ -2581,6 +2776,9 @@ async function refreshRemoteHistory({ silent = false } = {}) {
     state.remoteHistory.loaded = true;
     state.remoteHistory.loading = false;
     state.remoteHistory.error = '';
+    state.remoteHistory.snapshot = data.snapshot === true;
+    state.remoteHistory.snapshotAt = data.snapshotAt || '';
+    state.remoteHistory.warning = data.warning || '';
     if (state.selectedRemoteId && !state.remoteHistory.records.some((item) => item.id === state.selectedRemoteId)) {
       state.selectedRemoteId = null;
       state.replayDetail = null;
@@ -2609,8 +2807,11 @@ function renderRemoteHistory() {
     ? '学校历史 · 正在读取' : `学校历史 · ${records.length} 条`;
   $('remoteHistorySource').textContent = `账号 ${config.username || '--'} · ${config.schoolName || '学校未设置'} · 只读取学校已保存的历史记录`;
   const badge = $('remoteHistoryBadge');
-  badge.textContent = view.error ? '读取失败' : (view.loading ? '读取中' : (view.loaded ? `${records.length} 条` : '未读取'));
-  badge.classList.toggle('neutral', !view.loaded || view.loading || !!view.error || records.length === 0);
+  badge.textContent = view.error ? '读取失败'
+    : (view.loading ? '读取中'
+      : (view.snapshot ? '离线快照' : (view.loaded ? `${records.length} 条` : '未读取')));
+  badge.classList.toggle('neutral', !view.loaded || view.loading || !!view.error
+    || view.snapshot || records.length === 0);
   const refresh = $('refreshRemoteHistory');
   refresh.disabled = !!view.loading;
   refresh.textContent = view.loading ? '正在读取…' : (view.loaded ? '重新读取学校历史' : '读取学校历史');
@@ -2618,6 +2819,10 @@ function renderRemoteHistory() {
   let message = '';
   if (view.loading && !records.length) message = '正在从学校服务端读取历史记录…';
   else if (view.error && !records.length) message = `读取失败：${view.error}`;
+  else if (view.snapshot && records.length) {
+    message = `学校接口暂时不可用，显示 ${view.snapshotAt || '上次成功读取'} 保存的本机快照（${records.length} 条）`
+      + (view.warning ? `：${view.warning}` : '');
+  }
   else if (view.loaded && !records.length) message = '学校服务端暂无可复现的历史跑步记录。';
   else if (view.error) message = `刷新失败，仍显示上次读取的 ${records.length} 条：${view.error}`;
   stateBox.textContent = message;
@@ -2661,6 +2866,9 @@ async function selectRemoteRecord(id) {
     if (state.selectedRemoteId !== id) return;
     state.replayDetail = data;
     state.replayDetailLoading = false;
+    if (data.snapshot) {
+      toast(`学校接口暂时不可用，已加载 ${data.snapshotAt || '上次保存'} 的本机轨迹快照`, 'info', 4200);
+    }
     renderReplayDetail();
     renderReplayState();
   } catch (error) {
@@ -2754,6 +2962,9 @@ function renderReplayDetail() {
     `<span class="replay-meta-chip"><small>开始</small><strong>${esc(shortDateTime(detail.startTime))}</strong></span>`,
     `<span class="replay-meta-chip"><small>结束</small><strong>${esc(shortDateTime(detail.endTime))}</strong></span>`,
   ];
+  if (detail.snapshot) {
+    chips.unshift(`<span class="replay-meta-chip"><small>离线快照</small><strong>${esc(detail.snapshotAt || '已保存')}</strong></span>`);
+  }
   $('replayMeta').innerHTML = chips.join('');
   renderReplayMap(detail.points || []);
   $('replayPointsCount').textContent = String((detail.points || []).length);
@@ -2782,16 +2993,16 @@ function renderReplayState() {
     let tone = 'running';
     let text = '';
     if (job.status === 'running') {
-      text = `正在复现来源记录 ${job.sourceRecordId || '--'}：${job.message || '处理中'}（${job.progressPoints || 0}/${job.totalPoints || 0} 点）`;
+      text = `正在复现${job.sourceTitle ? `《${job.sourceTitle}》` : '所选历史成绩'}：${job.message || '处理中'}（${job.progressPoints || 0}/${job.totalPoints || 0} 点）`;
     } else if (job.status === 'succeeded') {
       tone = 'success';
-      text = `复现完成：来源记录 ${job.sourceRecordId || '--'} → 新记录 ${job.recordId || '--'} · ${job.message || '已完成'}`;
+      text = `复现完成：${job.sourceTitle ? `《${job.sourceTitle}》` : '所选历史成绩'} · ${job.message || '已完成'}`;
     } else if (job.status === 'unqualified') {
       tone = 'error';
-      text = `原始轨迹已上传，但本次结果未合格：新记录 ${job.recordId || '--'} · ${job.message || ''}`;
+      text = `原始轨迹已上传，但本次结果未合格：${job.message || '学校判定未合格'}`;
     } else {
       tone = 'error';
-      text = `复现未完成${job.recordId ? `（新记录 ${job.recordId}）` : ''}：${job.message || '请查看底部日志'}`;
+      text = `复现未完成${job.recordId ? '（已创建新的学校记录）' : ''}：${job.message || '请查看底部日志'}`;
     }
     box.dataset.tone = tone;
     box.textContent = text;
@@ -2864,15 +3075,174 @@ function openHistoryPage() {
 }
 
 /* ── schedule page ─────────────────────────────────────────────── */
+function selectedScheduleMode() {
+  const active = document.querySelector('#scheduleMode button.active');
+  return active && active.dataset.scheduleMode === 'history' ? 'history' : 'planned';
+}
+
+function setScheduleMode(mode) {
+  const wanted = mode === 'history' ? 'history' : 'planned';
+  document.querySelectorAll('#scheduleMode button').forEach((button) => {
+    const active = button.dataset.scheduleMode === wanted;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', active ? 'true' : 'false');
+  });
+  renderScheduleModeFields();
+}
+
+function renderScheduleModeFields() {
+  const mode = selectedScheduleMode();
+  $('schedulePlannedFields').hidden = mode !== 'planned';
+  $('scheduleHistoryFields').hidden = mode !== 'history';
+  renderSchedulePlannedSummary();
+  renderScheduleHistoryInfo();
+}
+
+function renderSchedulePlannedSummary() {
+  const run = state.config && state.config.run;
+  if (!run) {
+    setOutput('schedulePlannedSummary', '正在读取当前路线参数…');
+    return;
+  }
+  const route = ROUTE_LABELS[run.route] || run.route || '环线';
+  const pace = Number(run.pace || (run.duration_s / 60 / run.dist_km)).toFixed(2);
+  setOutput('schedulePlannedSummary',
+    `${route} · ${Number(run.dist_km).toFixed(1)} 公里 · ${formatDuration(run.duration_s)} · 平均配速 ${pace} · ${run.n_points} 个轨迹点`);
+}
+
+function syncScheduleWindowField() {
+  const useWindow = $('scheduleUseWindow').checked;
+  $('scheduleWindowField').hidden = !useWindow;
+  if (!useWindow) $('scheduleWindowEnd').value = '';
+}
+
+const SCHEDULE_HISTORY_LIMIT = 20;
+
+function scheduleHistorySavedItems() {
+  const saved = (state.config && state.config.schedule) || {};
+  if (Array.isArray(saved.historyItems) && saved.historyItems.length) {
+    return saved.historyItems
+      .filter((item) => item && typeof item.id === 'string' && item.id)
+      .map((item) => ({ id: item.id, title: String(item.title || '') }));
+  }
+  return saved.historyId ? [{ id: saved.historyId, title: String(saved.historyTitle || '') }] : [];
+}
+
+function populateScheduleHistoryOptions() {
+  const list = $('scheduleHistoryList');
+  if (!list) return;
+  const records = state.remoteHistory.records || [];
+  const known = new Set(records.map((record) => record.id));
+  const selected = state.scheduleHistorySelected;
+  const savedItems = scheduleHistorySavedItems();
+  const items = [];
+  for (const item of savedItems) {
+    if (!known.has(item.id) && selected.has(item.id)) {
+      items.push(`<label class="schedule-history-option unavailable selected"><input type="checkbox" data-schedule-history="${esc(item.id)}" checked><span><strong>${esc(item.title || '已保存的历史成绩')}</strong><small>当前学校列表未显示这条记录；保存时会重新核对完整轨迹是否仍可复现。</small></span></label>`);
+    }
+  }
+  for (const record of records) {
+    const when = shortDateTime(record.endTime || record.startTime);
+    const distance = record.distanceKm != null ? `${Number(record.distanceKm).toFixed(2)} km` : '距离未知';
+    const duration = record.durationS != null ? formatDuration(record.durationS) : '时长未知';
+    const result = remoteResultBadge(record);
+    const isSelected = selected.has(record.id);
+    items.push(`<label class="schedule-history-option${isSelected ? ' selected' : ''}"><input type="checkbox" data-schedule-history="${esc(record.id)}"${isSelected ? ' checked' : ''}><span><strong>${esc(`${when} · ${record.taskName || '跑步记录'}`)}</strong><small>${esc(`${distance} · ${duration} · 学校记录：${result.text}`)}</small></span></label>`);
+  }
+  if (items.length) {
+    list.innerHTML = items.join('');
+    list.querySelectorAll('[data-schedule-history]').forEach((checkbox) => {
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked && state.scheduleHistorySelected.size >= SCHEDULE_HISTORY_LIMIT) {
+          checkbox.checked = false;
+          toast(`定时复现最多同时选择 ${SCHEDULE_HISTORY_LIMIT} 条历史成绩`, 'info', 3600);
+          return;
+        }
+        if (checkbox.checked) state.scheduleHistorySelected.add(checkbox.dataset.scheduleHistory);
+        else state.scheduleHistorySelected.delete(checkbox.dataset.scheduleHistory);
+        checkbox.closest('.schedule-history-option')?.classList.toggle('selected', checkbox.checked);
+        renderScheduleHistoryInfo();
+      });
+    });
+  } else {
+    const text = state.scheduleHistoryLoading || state.remoteHistory.loading
+      ? '正在读取学校历史记录…' : '当前没有可选择的历史成绩；可点击“刷新可复现记录”重试。';
+    list.innerHTML = `<p class="field-hint">${esc(text)}</p>`;
+  }
+  renderScheduleHistoryInfo();
+}
+
+function renderScheduleHistoryInfo() {
+  const box = $('scheduleHistoryInfo');
+  if (!box) return;
+  const records = state.remoteHistory.records || [];
+  const selectedIds = [...state.scheduleHistorySelected];
+  const selectedRecords = selectedIds.map((id) => records.find((item) => item.id === id)).filter(Boolean);
+  const savedTitles = new Map(scheduleHistorySavedItems().map((item) => [item.id, item.title]));
+  const missing = selectedIds.filter((id) => !records.some((item) => item.id === id));
+  const view = state.remoteHistory;
+  const parts = [];
+  if (state.scheduleHistoryLoading || (view.loading && !records.length)) {
+    parts.push('正在读取学校历史记录…');
+  }
+  if (selectedIds.length) {
+    const names = selectedRecords.map((record) => record.taskName || '跑步记录');
+    const shown = names.slice(0, 4);
+    if (missing.length) shown.push(...missing.slice(0, 4 - shown.length).map((id) => savedTitles.get(id) || '已保存的历史成绩'));
+    const more = selectedIds.length - shown.length;
+    parts.push(`已选 ${selectedIds.length} 条${shown.length ? `：${shown.join('、')}${more > 0 ? ` 等 ${selectedIds.length} 条` : ''}` : ''}。`);
+    if (selectedIds.length > 1) parts.push('每次触发会在所选记录中随机抽取一条，并自动避开上一次用过的记录。');
+    else parts.push('只选了一条时每次都会复现这一条；建议多选几条以减少重复。');
+    if (missing.length) parts.push(`其中 ${missing.length} 条当前列表未显示，保存时会重新核对是否仍可复现。`);
+    parts.push('保存时会逐条确认完整原始轨迹；最终结果以学校对本次提交的结论为准。');
+  } else if (!view.loading) {
+    parts.push('请至少选择一份以前的历史成绩；可多选，最多 20 条。');
+  }
+  if (view.snapshot && records.length) {
+    parts.push(`学校接口暂时不可用，当前显示 ${view.snapshotAt || '上次保存'} 的本机快照；只有已缓存完整轨迹的记录才能离线复现。`);
+  } else if (view.error) {
+    parts.push(`读取学校历史失败：${view.error}${records.length ? '；仍可使用上次列表。' : ''}`);
+  } else if (view.loaded && records.length) {
+    parts.push(`当前账号共有 ${records.length} 条可读取的历史记录。`);
+  }
+  box.textContent = parts.join(' ');
+  box.classList.toggle('error', !!view.error && !records.length);
+  setOutput('scheduleHistorySelectedCount', `已选 ${selectedIds.length} / ${SCHEDULE_HISTORY_LIMIT} 条`);
+  if ($('refreshScheduleHistory')) {
+    $('refreshScheduleHistory').disabled = state.scheduleHistoryLoading;
+    $('refreshScheduleHistory').textContent = state.scheduleHistoryLoading ? '正在读取…' : '刷新可复现记录';
+  }
+}
+
+async function refreshScheduleHistory({ silent = false } = {}) {
+  if (state.scheduleHistoryLoading) return;
+  state.scheduleHistoryLoading = true;
+  renderScheduleHistoryInfo();
+  await refreshRemoteHistory({ silent: true });
+  state.scheduleHistoryLoading = false;
+  populateScheduleHistoryOptions();
+  if (!silent) {
+    if (state.remoteHistory.error) toast(`刷新历史成绩失败：${state.remoteHistory.error}`, 'error', 4600);
+    else if (state.remoteHistory.snapshot) toast('学校接口暂时不可用，已读取本机历史快照', 'info', 4200);
+    else toast(`已读取 ${state.remoteHistory.records.length} 条历史成绩`, 'success');
+  }
+}
+
 function populateScheduleForm() {
   const schedule = (state.config && state.config.schedule) || {};
   $('scheduleEnabled').checked = !!schedule.enabled;
   $('scheduleTime').value = schedule.time || '07:30';
+  $('scheduleUseWindow').checked = !!schedule.windowEnd;
+  $('scheduleWindowEnd').value = schedule.windowEnd || '';
+  syncScheduleWindowField();
   $('scheduleSkipQualified').checked = schedule.skipIfQualified !== false;
   const days = new Set(String(schedule.days || '1,2,3,4,5,6,7').split(','));
   document.querySelectorAll('#scheduleDays button').forEach((button) => {
     button.classList.toggle('active', days.has(button.dataset.day));
   });
+  state.scheduleHistorySelected = new Set(scheduleHistorySavedItems().map((item) => item.id));
+  setScheduleMode(schedule.mode || 'planned');
+  populateScheduleHistoryOptions();
   renderScheduleStatus();
 }
 
@@ -2881,47 +3251,128 @@ function renderScheduleStatus() {
   const schedule = (state.config && state.config.schedule) || {};
   const enabled = status.enabled ?? schedule.enabled ?? false;
   const time = status.time || schedule.time || '07:30';
+  const windowEnd = status.windowEnd ?? schedule.windowEnd ?? '';
   const days = String(status.days || schedule.days || '1,2,3,4,5,6,7');
   const skip = status.skipIfQualified ?? schedule.skipIfQualified ?? true;
+  const mode = status.mode || schedule.mode || 'planned';
+  const historyTitle = status.historyTitle || schedule.historyTitle || '';
+  const historyCount = Number.isInteger(status.historyCount) ? status.historyCount
+    : (Array.isArray(schedule.historyItems) ? schedule.historyItems.length : (schedule.historyId ? 1 : 0));
+  const ownerMismatch = mode === 'history'
+    && (status.historyBelongsToCurrentAccount ?? schedule.historyBelongsToCurrentAccount) === false;
+  const error = status.error || '';
   const dayNames = { '1': '一', '2': '二', '3': '三', '4': '四', '5': '五', '6': '六', '7': '日' };
-  const lastMap = { triggered: '已触发', skipped_qualified: '当天已合格，跳过', busy: '已有任务，跳过', failed: '触发失败', disabled: '未启用' };
+  const lastMap = {
+    triggered: '已按计划触发', triggered_manual: '已立即触发一次',
+    skipped_qualified: '当天已合格，跳过', busy: '已有任务，跳过', failed: '触发失败',
+    missed: '错过后已跳过，不补跑', rescheduled: '已重新排期', disabled: '未启用',
+  };
+  const timeLabel = windowEnd ? `${time}–${windowEnd}（随机选择一个时刻）` : time;
+  const modeLabel = mode === 'history'
+    ? (historyCount > 1
+      ? `复现历史成绩（已选 ${historyCount} 条，每次随机并避开上一次）`
+      : `复现历史成绩${historyTitle ? `《${historyTitle}》` : ''}`)
+    : '自规划路线';
+  const weekLabel = `周${days.split(',').map((d) => dayNames[d] || d).join('、周')}`;
   setOutput('scheduleEnabledBadge', enabled ? '已启用' : '未启用');
   $('scheduleEnabledBadge').classList.toggle('neutral', !enabled);
-$('scheduleStatus').innerHTML = `<div class="sheet-section-head"><h2>运行状态</h2><span class="live-label"><span></span>程序内调度</span></div>
+  $('scheduleStatus').innerHTML = `<div class="sheet-section-head"><h2>运行状态</h2><span class="live-label"><span></span>程序内调度</span></div>
     <div class="status-row"><span>当前状态</span><strong>${enabled ? '已启用' : '未启用'}</strong></div>
-    <div class="status-row"><span>执行时间</span><strong>${esc(time)}</strong></div>
-    <div class="status-row"><span>生效星期</span><strong>周${days.split(',').map((d) => dayNames[d] || d).join('、周')}</strong></div>
+    <div class="status-row"><span>执行内容</span><strong>${esc(modeLabel)}</strong></div>
+    <div class="status-row"><span>执行时间</span><strong>${esc(timeLabel)}</strong></div>
+    <div class="status-row"><span>生效星期</span><strong>${esc(weekLabel)}</strong></div>
     <div class="status-row"><span>当天已合格则跳过</span><strong>${skip ? '开启' : '关闭'}</strong></div>
     <div class="status-row"><span>下次预计执行</span><strong>${status.nextRun ? esc(status.nextRun) : '--'}</strong></div>
     <div class="status-row"><span>最近触发结果</span><strong>${esc(lastMap[status.lastResult] || status.lastResult || '待命')}</strong></div>
+    ${status.lastAttempt ? `<div class="status-row"><span>最近触发时间</span><strong>${esc(status.lastAttempt)}</strong></div>` : ''}
+    ${status.lastMessage ? `<div class="status-row"><span>最近说明</span><strong>${esc(status.lastMessage)}</strong></div>` : ''}
     <div class="status-row"><span>今日本机合格次数</span><strong>${esc(status.todayQualified ?? state.historyStats?.todayQualified ?? 0)}</strong></div>
-    <p class="field-hint">定时只在程序运行期间生效；已有任务执行中会跳过本次并写入日志。最终结果以服务端返回为准，出现“本次未合格”需要人工调整。</p>`;
+    ${error ? `<div class="schedule-status-error" role="alert">${esc(error)}</div>` : ''}
+    ${ownerMismatch ? '<div class="schedule-status-error" role="alert">这份定时的历史成绩属于其他账号或学校，自动触发会停止。请在历史记录区域重新选择当前账号的成绩并保存。</div>' : ''}
+    <p class="field-hint">定时只在程序运行期间生效；已有任务执行中会跳过本次并写入日志。错过计划超过容错时间不会补跑。首次启用前建议先在目标跑区和账号下预览路线或核对历史轨迹，最终结果以服务端返回为准。</p>`;
+  const saving = !!state.scheduleSaving;
+  const runningNow = !!state.scheduleRunningNow;
+  const ordinaryBusy = !!((state.job && state.job.status === 'running')
+    || (state.batch && state.batch.running));
+  $('saveSchedule').disabled = saving;
+  $('saveSchedule').textContent = saving ? '正在保存…' : '保存定时设置';
+  $('runScheduleNow').disabled = runningNow || ordinaryBusy || !!error || ownerMismatch;
+  $('runScheduleNow').textContent = runningNow ? '正在触发…' : '立即按已保存计划执行一次';
 }
 
 async function saveSchedule() {
+  if (state.scheduleSaving) return;
   const days = [...document.querySelectorAll('#scheduleDays button.active')].map((b) => b.dataset.day).join(',');
   if (!days) { toast('至少选择一天', 'error'); return; }
   if (!$('scheduleTime').value) { toast('请选择执行时间', 'error'); return; }
+  const mode = selectedScheduleMode();
+  const useWindow = $('scheduleUseWindow').checked;
+  const windowEnd = useWindow ? $('scheduleWindowEnd').value : '';
+  if (useWindow && !windowEnd) { toast('请选择时间范围的结束时间', 'error'); return; }
+  if (useWindow && windowEnd === $('scheduleTime').value) {
+    toast('开始时间与结束时间不能相同；固定时刻请关闭随机时间范围', 'error'); return;
+  }
+  const historyIds = mode === 'history' ? [...state.scheduleHistorySelected] : [];
+  if (mode === 'history' && !historyIds.length) { toast('请至少选择一条要复现的历史成绩', 'error'); return; }
+  if (mode === 'history' && historyIds.length > SCHEDULE_HISTORY_LIMIT) {
+    toast(`定时复现最多同时选择 ${SCHEDULE_HISTORY_LIMIT} 条历史成绩`, 'error'); return;
+  }
+  state.scheduleSaving = true;
+  renderScheduleStatus();
   try {
     const data = await apiRequest('/api/schedule', { method: 'POST', body: {
       enabled: $('scheduleEnabled').checked, time: $('scheduleTime').value, days,
+      windowEnd, mode, historyItems: historyIds.map((id) => ({ id })),
       skipIfQualified: $('scheduleSkipQualified').checked,
     } });
     state.config = data.config;
     state.schedulerStatus = data.scheduler;
-    renderScheduleStatus();
-    toast(data.config.schedule.enabled ? '定时任务已启用' : '定时任务已关闭', 'success');
+    populateScheduleForm();
+    const saved = data.config.schedule;
+    const how = saved.mode === 'history'
+      ? ((saved.historyItems || []).length > 1
+        ? `从 ${saved.historyItems.length} 条历史成绩中随机复现（避开上一次）`
+        : `复现《${saved.historyTitle || '历史成绩'}》`) : '自规划路线';
+    const range = saved.windowEnd ? `在 ${saved.time}–${saved.windowEnd} 内随机选择一个时刻` : `每天 ${saved.time}`;
+    toast(saved.enabled ? `定时刷已启用：${range}，${how}` : `定时设置已保存但未启用：${how}`, 'success', 4600);
   } catch (error) {
     toast(`保存定时设置失败：${error.message}`, 'error');
+  } finally {
+    state.scheduleSaving = false;
+    renderScheduleStatus();
   }
 }
 
-function openSchedulePage() {
+async function runScheduleNow() {
+  if (state.scheduleRunningNow) return;
+  if (!confirm('将立即按上次保存的定时计划向学校创建一次真实跑步记录；未保存的修改不会生效。确认立即执行？')) return;
+  state.scheduleRunningNow = true;
+  renderScheduleStatus();
+  try {
+    const data = await apiRequest('/api/schedule/run-now', { method: 'POST', body: {} });
+    state.schedulerStatus = data.scheduler;
+    if (data.job) state.job = data.job;
+    renderScheduleStatus();
+    toast('已按上次保存的定时计划触发一次，请在执行状态和日志中查看结果', 'success', 4600);
+  } catch (error) {
+    toast(`立即执行未启动：${error.message}`, 'error', 5200);
+  } finally {
+    state.scheduleRunningNow = false;
+    renderScheduleStatus();
+  }
+}
+
+async function openSchedulePage() {
   activatePage('schedule');
   populateScheduleForm();
+  await refreshScheduleHistory({ silent: true });
 }
 
 /* ── batch accounts page ───────────────────────────────────────── */
+function batchEligibleAccounts() {
+  return (state.accounts || []).filter((account) => !account.isMainAccount);
+}
+
 async function refreshAccounts() {
   try {
     const data = await apiRequest('/api/accounts');
@@ -2944,13 +3395,46 @@ function populateAccountSchools() {
 
 function renderAccounts() {
   const list = state.accounts || [];
+  const running = !!(state.batch && state.batch.running);
+  const interacting = state.batchActionBusy || !!state.accountFaceEnrolling;
+  const mainRunning = !!(state.job && state.job.status === 'running');
+  const usablePhotos = (state.faceItems || []).filter(facePhotoUsable);
   setOutput('accountCountText', `${list.length} 个`);
   $('accountsEmpty').hidden = list.length > 0;
-  $('accountsBody').innerHTML = list.map((account) => `<tr>
-    <td><strong>${esc(account.username)}</strong></td><td>${esc(account.schoolName)}</td>
-    <td>${esc(account.schoolId)}</td><td>${account.isMainAccount ? '<span class="result-pill warn">已经登录过了</span>' : (account.hasPassword ? '已保存' : '未设置')}</td>
-    <td><div class="table-actions"><button class="mini-btn" data-account-delete="${esc(account.username)}">删除</button></div></td>
-  </tr>`).join('');
+  $('accountsBody').innerHTML = list.map((account) => {
+    const username = esc(account.username);
+    const assigned = (state.faceItems || []).find((photo) => photo.id === account.facePhotoId);
+    const unavailable = !!account.facePhotoId && (!assigned || !assigned.usable);
+    let photoOptions = '<option value="">未指定（刷脸任务不会执行）</option>';
+    if (unavailable) {
+      const reason = assigned ? '指定照片需先压缩' : '原指定照片已不在本机';
+      photoOptions += `<option value="${esc(account.facePhotoId)}" selected disabled>${reason}</option>`;
+    }
+    photoOptions += usablePhotos.map((photo) => `<option value="${esc(photo.id)}"${photo.id === account.facePhotoId ? ' selected' : ''}>照片 #${esc(String(photo.id).slice(0, 8))} · ${formatFaceBytes(photo.size)}</option>`).join('');
+    const editable = !running && !interacting && !account.isMainAccount;
+    const status = account.isMainAccount
+      ? '<span class="result-pill warn">当前主账号，本轮跳过</span>'
+      : `<span class="result-pill ${account.hasPassword ? 'good' : 'warn'}">${account.hasPassword ? '密码已保存' : '未设置密码'}</span><small class="cell-note">设备：${esc(account.deviceName || '--')}</small>`;
+    const enrolling = state.accountFaceEnrolling === account.username;
+    const enrollButton = account.isMainAccount ? '' : `<button class="mini-btn" type="button" data-account-enroll="${username}"${running || interacting || mainRunning || !account.facePhotoUsable ? ' disabled' : ''}>${enrolling ? '提交中…' : '录入指定照片'}</button>`;
+    return `<tr>
+      <td><strong class="cell-primary">${username}</strong></td>
+      <td>${esc(account.schoolName)}<small class="cell-note">学校 ID ${esc(account.schoolId)}</small></td>
+      <td>${status}</td>
+      <td><select class="select-input account-face-select" data-account-face="${username}" aria-label="为账号 ${username} 指定本人照片"${editable ? '' : ' disabled'}>${photoOptions}</select></td>
+      <td><div class="account-actions">${enrollButton}<button class="mini-btn" type="button" data-account-delete="${username}"${running || interacting ? ' disabled' : ''}>删除</button></div></td>
+    </tr>`;
+  }).join('');
+  $('accountsBody').querySelectorAll('[data-account-face]').forEach((select) => {
+    select.addEventListener('change', () => {
+      void assignAccountFace(select.dataset.accountFace, select.value);
+    });
+  });
+  $('accountsBody').querySelectorAll('[data-account-enroll]').forEach((button) => {
+    button.addEventListener('click', () => {
+      void enrollAccountFace(button.dataset.accountEnroll);
+    });
+  });
   $('accountsBody').querySelectorAll('[data-account-delete]').forEach((button) => {
     button.addEventListener('click', () => { void deleteAccount(button.dataset.accountDelete); });
   });
@@ -2958,24 +3442,74 @@ function renderAccounts() {
 
 function batchResultLabel(result) {
   if (result.status === 'succeeded' && result.qualified === true) return '合格';
+  if (result.status === 'succeeded') return '已完成';
   if (result.status === 'unqualified' || result.qualified === false) return '不合格';
   if (result.status === 'already_logged_in') return '已经登录过了';
+  if (result.status === 'stopped') return '已停止';
   return '失败';
+}
+
+function batchResultTone(label) {
+  if (label === '合格' || label === '已完成') return 'good';
+  if (label === '不合格') return 'bad';
+  if (label === '失败') return 'warn';
+  return 'muted';
 }
 
 function renderBatchStatus() {
   const batch = state.batch || { running: false, completed: 0, total: 0, current: null, results: [] };
-  setOutput('batchTotal', String(batch.total || state.accounts?.length || 0));
+  const eligible = batchEligibleAccounts();
+  const total = batch.total || eligible.length;
+  const running = !!batch.running;
+  const stopping = running && !!batch.stopping;
+  const mainRunning = !!(state.job && state.job.status === 'running');
+  const actionBusy = state.batchActionBusy || !!state.accountFaceEnrolling;
+  setOutput('batchTotal', String(total));
   setOutput('batchCompleted', String(batch.completed || 0));
   setOutput('batchCurrent', batch.current || '--');
-  $('startBatchButton').disabled = true;
-  $('startBatchButton').textContent = '批量执行 · 后续开放';
+  const badge = $('batchStateBadge');
+  if (stopping) {
+    badge.className = 'mini-status warn'; badge.textContent = '正在停止后续';
+  } else if (running) {
+    badge.className = 'mini-status'; badge.textContent = '执行中';
+  } else if (total > 0 && batch.completed >= total && (batch.results || []).length) {
+    badge.className = 'mini-status neutral'; badge.textContent = '本轮已结束';
+  } else {
+    badge.className = 'mini-status neutral'; badge.textContent = '待命';
+  }
+  let progressText = '尚未开始，先为需要刷脸的账号指定本人照片';
+  let percent = 0;
+  if (running) {
+    const job = batch.currentJob && batch.currentJob.status === 'running' ? batch.currentJob : null;
+    const totalPoints = Number(job && job.totalPoints) || 0;
+    const donePoints = Number(job && job.progressPoints) || 0;
+    percent = totalPoints > 0 ? Math.max(0, Math.min(100, Math.round(donePoints / totalPoints * 100))) : 0;
+    const accountName = batch.current || '下一个账号';
+    const detail = job ? (job.message || '正在执行') : '正在准备任务';
+    progressText = `${accountName} · ${detail}${stopping ? '（当前账号结束后停止，不再继续后续账号）' : ''}`;
+  } else if (total > 0 && batch.completed >= total && (batch.results || []).length) {
+    percent = 100;
+    progressText = `本轮已结束：已处理 ${batch.completed}/${total} 个账号`;
+  }
+  setOutput('batchProgressText', progressText);
+  setOutput('batchProgressPercent', `${percent}%`);
+  $('batchProgressBar').style.width = `${percent}%`;
+  $('batchProgress').setAttribute('aria-valuenow', String(percent));
+  const startButton = $('startBatchButton');
+  startButton.disabled = running || mainRunning || actionBusy || eligible.length === 0;
+  startButton.textContent = running ? (stopping ? '队列正在收尾' : '批量执行中') : (mainRunning ? '当前有任务在执行' : '开始批量执行');
+  $('stopBatchButton').disabled = !running || stopping || actionBusy;
+  $('stopBatchButton').textContent = stopping ? '已请求停止后续' : '停止后续账号';
+  $('batchAutoEnroll').disabled = running || actionBusy;
+  $('batchGender').disabled = running || actionBusy;
+  $('addAccountButton').disabled = running || actionBusy;
+  ['accountUsername', 'accountPassword', 'accountSchool'].forEach((id) => { $(id).disabled = running || actionBusy; });
   const results = batch.results || [];
   $('batchResults').innerHTML = results.length ? results.map((item) => {
     const label = batchResultLabel(item);
-    const tone = label === '合格' ? 'good' : (label === '不合格' ? 'bad' : (label === '已经登录过了' ? 'warn' : 'muted'));
-    return `<div class="batch-result"><strong>${esc(item.username)}</strong><span class="result-pill ${tone}">${label}</span><small>${esc(item.message || '')}</small></div>`;
-  }).join('') : '<p class="field-hint">批量执行后续开放，当前只保存名单。</p>';
+    const tone = batchResultTone(label);
+    return `<div class="batch-result"><strong>${esc(item.username)}</strong><span class="result-pill ${tone}">${label}</span><small>${esc(item.message || '学校未返回额外说明')}</small></div>`;
+  }).join('') : '<p class="field-hint">还没有执行记录。结果会逐个账号显示，失败原因保留学校返回的原文。</p>';
 }
 
 async function addAccount() {
@@ -2998,7 +3532,7 @@ async function addAccount() {
     $('accountPassword').value = '';
     renderAccounts();
     renderBatchStatus();
-    toast('已加入批量名单（当前只保存名单，批量执行后续开放）', 'success', 3600);
+    toast('已加入批量名单，并为这个账号分配了独立设备', 'success', 3600);
   } catch (error) {
     toast(`添加账号失败：${error.message}`, 'error');
   }
@@ -3018,15 +3552,529 @@ async function deleteAccount(username) {
   }
 }
 
+async function assignAccountFace(username, photoId) {
+  if (state.batchActionBusy) return;
+  state.batchActionBusy = true;
+  renderAccounts();
+  try {
+    const data = await apiRequest('/api/accounts/face', {
+      method: 'POST', body: { username, photoId: photoId || null },
+    });
+    state.accounts = data.accounts;
+    state.batch = data.batch || state.batch;
+    toast(photoId ? `已为 ${username} 指定唯一可用照片` : `已取消 ${username} 的照片指定`, 'success', 3600);
+  } catch (error) {
+    toast(`指定照片失败：${error.message}`, 'error', 5200);
+  } finally {
+    state.batchActionBusy = false;
+    renderAccounts();
+    renderBatchStatus();
+  }
+}
+
+async function enrollAccountFace(username) {
+  if (state.batchActionBusy || state.accountFaceEnrolling) return;
+  if (!confirm(`将 ${username} 指定的那张照片提交给学校用于人脸录入？这会更新该账号在学校端的人脸信息，是否通过由学校决定。`)) return;
+  state.accountFaceEnrolling = username;
+  renderAccounts();
+  renderBatchStatus();
+  try {
+    const data = await apiRequest('/api/accounts/face/enroll', { method: 'POST', body: { username } });
+    toast(data.message || '已提交指定照片的录入，结果以学校为准', 'success', 4600);
+  } catch (error) {
+    toast(`为 ${username} 提交人脸录入失败：${error.message}`, 'error', 5400);
+  } finally {
+    state.accountFaceEnrolling = '';
+    renderAccounts();
+    renderBatchStatus();
+  }
+}
+
 async function startBatch() {
-  toast('批量执行将在后续版本开放，当前只维护其他人的账号名单', 'info', 4200);
+  if (state.batchActionBusy) return;
+  const eligible = batchEligibleAccounts();
+  if (!eligible.length) {
+    toast('请先添加其他人的批量账号', 'info');
+    return;
+  }
+  if (state.job && state.job.status === 'running') {
+    toast('当前有单个任务在执行，请等它结束后再开始批量队列', 'info');
+    return;
+  }
+  const gender = $('batchGender').value;
+  const allowFaceEnroll = $('batchAutoEnroll').checked;
+  const unassigned = eligible.filter((account) => !account.facePhotoUsable).length;
+  const message = [
+    `将按名单顺序依次执行 ${eligible.length} 个账号，当前账号自然结束后才会开始下一个。`,
+    unassigned ? `其中 ${unassigned} 个账号尚未指定可用人脸照片；若它们的任务需要刷脸，会在创建跑步记录前停止。` : '',
+    allowFaceEnroll ? '已开启“未录入时自动提交指定照片”：学校返回未录入的账号会提交它自己的照片，可能更新学校人脸信息。' : '已关闭自动提交录入：未录入的账号不会提交照片，需要你手动录入。',
+    '每个账号都会向学校创建真实跑步记录。确认开始？',
+  ].filter(Boolean).join('\n\n');
+  if (!confirm(message)) return;
+  state.batchActionBusy = true;
+  renderBatchStatus();
+  try {
+    const data = await apiRequest('/api/batch/start', {
+      method: 'POST', body: { gender, allowFaceEnroll },
+    });
+    state.batch = data.batch;
+    toast('批量队列已启动，将按名单顺序逐个账号执行', 'success', 4200);
+  } catch (error) {
+    toast(`启动批量队列失败：${error.message}`, 'error', 5200);
+  } finally {
+    state.batchActionBusy = false;
+    renderAccounts();
+    renderBatchStatus();
+  }
+}
+
+async function stopBatch() {
+  if (state.batchActionBusy) return;
+  state.batchActionBusy = true;
+  renderBatchStatus();
+  try {
+    const data = await apiRequest('/api/batch/stop', { method: 'POST', body: {} });
+    state.batch = data.batch;
+    toast('已请求停止后续账号：当前账号会继续执行到结束，不会被打断', 'info', 4800);
+  } catch (error) {
+    toast(`停止批量队列失败：${error.message}`, 'error', 5200);
+  } finally {
+    state.batchActionBusy = false;
+    renderAccounts();
+    renderBatchStatus();
+  }
 }
 
 async function openAccountsPage() {
   activatePage('accounts');
   if (!state.schoolsLoaded) await loadSchoolCatalog();
   populateAccountSchools();
+  try {
+    const faces = await apiRequest('/api/faces');
+    applyFaceData(faces);
+  } catch (error) {
+    toast(`读取本地人脸照片失败：${error.message}`, 'error', 4600);
+  }
   await refreshAccounts();
+}
+
+/* ── 人脸核验：本地照片池 + 学校刷脸状态 ───────────────────────── */
+function formatFaceBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${value} B`;
+}
+
+function faceMutationsBusy() {
+  return !!(state.faceUploading || state.faceOptimizing || state.faceEnrollingId
+    || (state.job && state.job.status === 'running')
+    || (state.batch && state.batch.running));
+}
+
+function facePhotoUsable(photo) {
+  const size = Number(photo && photo.size);
+  return Number.isFinite(size) && size >= state.faceMinBytes && size <= state.faceMaxBytes;
+}
+
+function applyFaceData(data) {
+  state.faceItems = Array.isArray(data.faces) ? data.faces : [];
+  state.faceCount = Number.isInteger(data.count) ? data.count : state.faceItems.length;
+  state.faceUsableCount = Number.isInteger(data.usableCount)
+    ? data.usableCount : state.faceItems.filter(facePhotoUsable).length;
+  state.faceLimit = Number.isInteger(data.limit) ? data.limit : state.faceLimit;
+  state.faceMinBytes = Number.isInteger(data.minBytes) ? data.minBytes : state.faceMinBytes;
+  state.faceMaxBytes = Number.isInteger(data.maxBytes) ? data.maxBytes : state.faceMaxBytes;
+  renderFacePage();
+  renderEligibility();
+  renderStartButton();
+}
+
+function renderFacePage() {
+  const items = state.faceItems || [];
+  const legacyItems = items.filter((photo) => !facePhotoUsable(photo));
+  setOutput('faceCountBadge', `${items.length} / ${state.faceLimit} 张`);
+  $('faceEmpty').hidden = items.length > 0;
+  const busy = faceMutationsBusy() || state.faceLoading;
+  const atLimit = items.length >= state.faceLimit;
+  $('faceUploadButton').disabled = busy || atLimit;
+  $('faceFiles').disabled = busy || atLimit;
+  $('faceGrid').innerHTML = items.map((photo, index) => {
+    const id = esc(photo.id);
+    const short = esc(String(photo.id || '').slice(0, 8));
+    const enrolling = state.faceEnrollingId === photo.id;
+    const usable = facePhotoUsable(photo);
+    return `<article class="face-card${usable ? '' : ' unusable'}">
+      <div class="face-photo"><img src="/api/faces/image/${encodeURIComponent(photo.id)}" alt="已上传的人脸照片 ${index + 1}" loading="lazy" decoding="async"></div>
+      <div class="face-card-copy"><strong>照片 #${short}</strong><small${usable ? '' : ' class="face-card-size-bad"'}>${usable
+        ? `${formatFaceBytes(photo.size)} · ${esc(String(photo.uploadedAt || '').slice(0, 10))}`
+        : `${formatFaceBytes(photo.size)} · 需压缩到 10–250 KB`}</small></div>
+      <div class="face-card-actions">
+        <button class="soft-button small" type="button" data-face-action="enroll" data-face-id="${id}" aria-label="将照片 #${short} 提交到学校录入"${busy || enrolling || !usable ? ' disabled' : ''}>${enrolling ? '提交中…' : (usable ? '录入这张' : '需先压缩')}</button>
+        <button class="soft-button small face-delete-button" type="button" data-face-action="delete" data-face-id="${id}" aria-label="删除本地照片 #${short}"${busy ? ' disabled' : ''}>删除</button>
+      </div>
+    </article>`;
+  }).join('');
+  $('faceError').hidden = !state.faceUploadError;
+  $('faceError').textContent = state.faceUploadError || '';
+  $('faceUploadStatus').hidden = !state.faceUploadStatus;
+  $('faceUploadStatus').textContent = state.faceUploadStatus || '';
+  $('faceLegacyWarning').hidden = legacyItems.length === 0;
+  if (legacyItems.length) {
+    $('faceLegacyText').textContent = `${legacyItems.length} 张照片不在学校要求的 10–250 KB 范围内，刷脸比对时会被跳过；可自动压缩为合规 JPEG。`;
+  }
+  $('faceOptimizeButton').disabled = busy;
+  $('faceOptimizeButton').textContent = state.faceOptimizing ? '正在压缩…' : '自动压缩这些照片';
+  const auto = !!(state.config && state.config.faceAutoEnroll);
+  $('faceAutoEnroll').checked = auto;
+  $('faceAutoEnroll').disabled = busy;
+  setOutput('faceAutoStatus', auto ? '自动' : '手动');
+  if (atLimit) setOutput('faceUploadHint', '已达到本机照片数量上限；删除不再使用的照片后可继续上传。');
+  else setOutput('faceUploadHint', '可一次选择多张；选图后自动压缩到 10–250 KB，每次录入或比对随机选用一张。');
+  renderFaceStatus();
+}
+
+function renderFaceStatus() {
+  const badge = $('faceStatusBadge');
+  const button = $('faceRefreshStatus');
+  let tone = 'neutral';
+  let label = '未检查';
+  let title = '打开本页后会读取当前跑区的人脸要求。';
+  let detail = '登录后点击“检查当前跑区状态”，可查看是否已录入或仍在审核中。';
+  const loggedIn = !!(state.config && state.config.username && state.config.passwordConfigured);
+  if (state.faceStatusError) {
+    tone = 'bad'; label = '检查失败';
+    title = '暂时无法读取学校人脸状态';
+    detail = state.faceStatusError;
+  } else if (state.faceStatusLoading) {
+    label = '检查中';
+    title = '正在向学校服务端确认当前跑区状态…';
+    detail = '不会修改账号资料，也不会提交照片。';
+  } else if (state.faceStatus) {
+    const info = state.faceStatus;
+    if (!info.required) {
+      tone = 'neutral'; label = '无需核验';
+      title = '当前跑区无需人脸核验';
+      detail = info.taskName ? `当前任务：${info.taskName}。直接按普通流程执行即可。` : '服务端未将该跑区标记为刷脸跑区。';
+    } else if (info.status === 'Y') {
+      if (state.faceEnrollmentStale) {
+        label = '底照待更新'; tone = 'warn';
+        title = '本机照片已更换，学校底照还是之前那张';
+        detail = '请在当前照片上点“录入这张”重新提交，等状态恢复为“已录入”后再开始跑步。';
+      } else {
+        label = '已录入'; tone = 'ok';
+        title = '当前账号已完成人脸录入';
+        detail = `跑区：${info.runArea}。开跑后会在服务端下发的抽查点逐次比对，结果以学校返回为准。`;
+      }
+    } else if (info.status === 'N1') {
+      tone = 'warn'; label = '审核中';
+      title = '学校正在审核人脸信息';
+      detail = '审核完成前无法进行刷脸跑步；请稍后再检查，程序不会绕过审核。';
+    } else if (info.status === 'N' || info.status === 'N0') {
+      tone = 'warn'; label = info.status === 'N0' ? '认证失败' : '未录入';
+      title = info.status === 'N0' ? '此前的人脸认证未通过' : '当前账号尚未录入人脸';
+      detail = state.config && state.config.faceAutoEnroll
+        ? '自动录入已开启：执行刷脸跑区前会使用随机一张照片提交录入；也可现在手动录入。'
+        : '自动录入已关闭：请在下方照片上点“录入这张”，或在开跑前开启自动录入。';
+    } else {
+      tone = 'bad'; label = '状态未知';
+      title = '学校返回了无法识别的人脸状态';
+      detail = `状态值：${info.status || '空'}。为避免误判，程序不会自动开始刷脸跑步。`;
+    }
+  } else if (!loggedIn) {
+    title = '请先登录账号再检查';
+    detail = '当前账号或密码尚未配置；人脸状态必须由学校服务端查询。';
+  }
+  badge.className = `mini-status ${tone}`;
+  badge.textContent = label;
+  $('faceStatusTitle').textContent = title;
+  $('faceStatusDetail').textContent = detail;
+  button.disabled = state.faceStatusLoading || !loggedIn;
+  button.textContent = state.faceStatusLoading ? '正在检查…' : '检查当前跑区状态';
+}
+
+async function loadFaces(showError = true) {
+  if (state.faceLoading) return;
+  state.faceLoading = true;
+  renderFacePage();
+  try {
+    const data = await apiRequest('/api/faces');
+    state.faceUploadError = '';
+    applyFaceData(data);
+  } catch (error) {
+    state.faceUploadError = `读取本地照片失败：${error.message}`;
+    if (showError) toast(state.faceUploadError, 'error');
+  } finally {
+    state.faceLoading = false;
+    renderFacePage();
+  }
+}
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('读取文件失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadFaceImage(blob) {
+  if (window.createImageBitmap) {
+    return window.createImageBitmap(blob, { imageOrientation: 'from-image' }).catch(() => loadFaceImageElement(blob));
+  }
+  return loadFaceImageElement(blob);
+}
+
+function loadFaceImageElement(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('无法读取图片，请确认是有效的 JPG 或 PNG')); };
+    image.src = url;
+  });
+}
+
+function canvasJpegBlob(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('浏览器无法压缩这张图片'));
+    }, 'image/jpeg', quality);
+  });
+}
+
+async function compressFaceBlob(source) {
+  const image = await loadFaceImage(source);
+  const width = image.naturalWidth || image.width || 0;
+  const height = image.naturalHeight || image.height || 0;
+  if (!width || !height) throw new Error('图片尺寸无效');
+  const longSide = Math.max(width, height);
+  const tooSmall = source.size < state.faceMinBytes;
+  const baseLong = tooSmall ? Math.max(longSide, 1280) : longSide;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  for (const maxSide of [1600, 1280, 1024, 800, 640, 480]) {
+    const targetLong = Math.min(baseLong, maxSide);
+    if (targetLong < 1) continue;
+    const scale = targetLong / longSide;
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.93, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58, 0.52, 0.46, 0.4, 0.34, 0.28]) {
+      const blob = await canvasJpegBlob(canvas, quality);
+      if (blob.size > state.faceMaxBytes) continue;
+      if (blob.size < state.faceMinBytes) break;
+      return blob;
+    }
+  }
+  throw new Error(`压缩后仍无法落在学校要求的 ${formatFaceBytes(state.faceMinBytes)}–${formatFaceBytes(state.faceMaxBytes)} 范围内，请换一张清晰照片`);
+}
+
+async function prepareFaceFile(file) {
+  if (file.size > state.faceSourceMaxBytes) {
+    throw new Error(`原图超过 ${formatFaceBytes(state.faceSourceMaxBytes)}，请先换成较小的照片`);
+  }
+  if (file.size >= state.faceMinBytes && file.size <= state.faceMaxBytes) {
+    return { dataUrl: await readFileAsDataURL(file), compressed: false };
+  }
+  const compressed = await compressFaceBlob(file);
+  return { dataUrl: await readFileAsDataURL(compressed), compressed: true, size: compressed.size };
+}
+
+async function uploadFaces(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length || state.faceUploading) return;
+  if (state.job && state.job.status === 'running') {
+    toast('任务执行期间不能修改人脸照片', 'info');
+    return;
+  }
+  state.faceUploading = true;
+  state.faceUploadError = '';
+  state.faceUploadStatus = '';
+  let added = 0;
+  let duplicate = 0;
+  let compressed = 0;
+  const errors = [];
+  try {
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      state.faceUploadStatus = `正在处理 ${index + 1}/${files.length}：${file.name}`;
+      renderFacePage();
+      let prepared;
+      try {
+        prepared = await prepareFaceFile(file);
+      } catch (error) {
+        errors.push(`${file.name}：${error.message}`);
+        continue;
+      }
+      try {
+        const result = await apiRequest('/api/faces', { method: 'POST', body: { data: prepared.dataUrl } });
+        applyFaceData(result);
+        if (result.added) {
+          added += 1;
+          if (prepared.compressed) compressed += 1;
+        }
+        else duplicate += 1;
+      } catch (error) {
+        errors.push(`${file.name}：${error.message}`);
+        if (error.code === 'busy') break;
+      }
+    }
+  } finally {
+    state.faceUploading = false;
+    const parts = [`新增 ${added} 张`];
+    if (compressed) parts.push(`其中 ${compressed} 张已自动压缩`);
+    if (duplicate) parts.push(`已存在 ${duplicate} 张`);
+    if (errors.length) parts.push(`未添加 ${errors.length} 张`);
+    state.faceUploadStatus = `上传结束：${parts.join('，')}`;
+    state.faceUploadError = errors.slice(0, 3).join('；');
+    renderFacePage();
+    renderEligibility();
+    renderStartButton();
+  }
+  if (errors.length) toast(`部分照片未添加：${errors[0]}`, 'error', 5200);
+  else if (added) toast(`已添加 ${added} 张本地照片${compressed ? `（${compressed} 张已压缩）` : ''}`, 'success');
+  else if (duplicate) toast('照片已存在，未重复保存', 'info');
+}
+
+async function deleteFace(photoId) {
+  if (!confirm('从本机删除这张照片？已经提交到学校的人脸信息不会因此删除。')) return;
+  try {
+    const data = await apiRequest('/api/faces/delete', { method: 'POST', body: { id: photoId } });
+    state.faceUploadStatus = '';
+    state.faceUploadError = '';
+    applyFaceData(data);
+    toast('本地照片已删除', 'success');
+  } catch (error) {
+    toast(`删除失败：${error.message}`, 'error');
+  }
+}
+
+async function optimizeStoredFaces() {
+  if (state.faceOptimizing) return;
+  const targets = (state.faceItems || []).filter((photo) => !facePhotoUsable(photo));
+  if (!targets.length) return;
+  if (state.job && state.job.status === 'running') {
+    toast('任务执行期间不能修改人脸照片', 'info');
+    return;
+  }
+  state.faceOptimizing = true;
+  state.faceUploadError = '';
+  state.faceUploadStatus = '';
+  let converted = 0;
+  const errors = [];
+  try {
+    for (let index = 0; index < targets.length; index += 1) {
+      const photo = targets[index];
+      const short = String(photo.id || '').slice(0, 8);
+      state.faceUploadStatus = `正在压缩 ${index + 1}/${targets.length}：照片 #${short}`;
+      renderFacePage();
+      let compressed;
+      try {
+        const response = await fetch(`/api/faces/image/${encodeURIComponent(photo.id)}`);
+        if (!response.ok) throw new Error('读取本地照片失败');
+        compressed = await compressFaceBlob(await response.blob());
+      } catch (error) {
+        errors.push(`照片 #${short}：${error.message}`);
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsDataURL(compressed);
+        const added = await apiRequest('/api/faces', { method: 'POST', body: { data: dataUrl } });
+        applyFaceData(added);
+        const removed = await apiRequest('/api/faces/delete', { method: 'POST', body: { id: photo.id } });
+        state.faceUploadStatus = '';
+        applyFaceData(removed);
+        converted += 1;
+      } catch (error) {
+        errors.push(`照片 #${short}：${error.message}`);
+        if (error.code === 'busy') break;
+      }
+    }
+  } finally {
+    state.faceOptimizing = false;
+    state.faceUploadStatus = `优化结束：已压缩 ${converted} 张${errors.length ? `，${errors.length} 张未处理` : ''}`;
+    state.faceUploadError = errors.slice(0, 3).join('；');
+    renderFacePage();
+    renderEligibility();
+    renderStartButton();
+  }
+  if (errors.length) toast(`部分照片未能压缩：${errors[0]}`, 'error', 5200);
+  else if (converted) toast(`已压缩并替换 ${converted} 张照片`, 'success');
+}
+
+async function enrollFace(photoId) {
+  if (state.faceEnrollingId) return;
+  if (!state.config || !state.config.username || !state.config.passwordConfigured) {
+    toast('请先登录账号再提交人脸录入', 'error');
+    openSettings();
+    return;
+  }
+  if (!confirm('将这张照片提交给学校服务端用于人脸录入？这会更新学校侧的人脸信息。')) return;
+  state.faceEnrollingId = photoId;
+  renderFacePage();
+  let submitted = false;
+  try {
+    const data = await apiRequest('/api/faces/enroll', { method: 'POST', body: { id: photoId } });
+    submitted = true;
+    toast(data.message || '已提交人脸录入', 'success', 4200);
+  } catch (error) {
+    toast(`提交录入失败：${error.message}`, 'error', 5200);
+  } finally {
+    state.faceEnrollingId = null;
+    renderFacePage();
+  }
+  if (submitted) await refreshFaceStatus(true);
+}
+
+async function toggleFaceAutoEnroll(enabled) {
+  try {
+    const data = await apiRequest('/api/faces/settings', { method: 'POST', body: { autoEnroll: enabled } });
+    state.config = data.config;
+    toast(enabled ? '已开启未录入时自动提交录入' : '已关闭自动录入，可手动选择照片录入', 'success');
+  } catch (error) {
+    toast(`保存录入策略失败：${error.message}`, 'error');
+  } finally {
+    renderFacePage();
+  }
+}
+
+async function refreshFaceStatus(silent = false) {
+  if (state.faceStatusLoading) return;
+  if (!state.config || !state.config.username || !state.config.passwordConfigured) {
+    if (!silent) toast('请先登录账号再检查人脸状态', 'error');
+    renderFaceStatus();
+    return;
+  }
+  state.faceStatusLoading = true;
+  state.faceStatusError = '';
+  renderFaceStatus();
+  try {
+    state.faceStatus = await apiRequest('/api/faces/status');
+  } catch (error) {
+    state.faceStatus = null;
+    state.faceStatusError = error.message;
+    if (!silent) toast(`检查人脸状态失败：${error.message}`, 'error');
+  } finally {
+    state.faceStatusLoading = false;
+    renderFaceStatus();
+  }
+}
+
+async function openFacePage() {
+  activatePage('face');
+  state.faceUploadError = '';
+  renderFacePage();
+  await loadFaces(false);
+  if (state.config && state.config.username && state.config.passwordConfigured) {
+    void refreshFaceStatus(true);
+  } else {
+    renderFaceStatus();
+  }
 }
 
 function handleSidePage(page) {
@@ -3036,6 +4084,7 @@ function handleSidePage(page) {
   else if (page === 'history') openHistoryPage();
   else if (page === 'schedule') openSchedulePage();
   else if (page === 'accounts') void openAccountsPage();
+  else if (page === 'face') void openFacePage();
 }
 
 function bindSettings() {
@@ -3082,6 +4131,9 @@ function bindSettings() {
   $('refreshRemoteHistory').addEventListener('click', () => { void refreshRemoteHistory(); });
   $('startReplayButton').addEventListener('click', () => { void startReplay(); });
   $('logToggle').addEventListener('click', () => setLogExpanded(!state.logExpanded));
+  $('showNetworkLogs').addEventListener('change', (event) => {
+    setShowNetworkLogs(event.target.checked);
+  });
   $('logBackdrop').addEventListener('click', () => setLogExpanded(false));
   $('customPreviewMap').addEventListener('click', addCustomWaypoint);
   $('customUndoPoint').addEventListener('click', undoCustomWaypoint);
@@ -3120,10 +4172,49 @@ function bindSettings() {
   document.querySelectorAll('#scheduleDays button').forEach((button) => {
     button.addEventListener('click', () => button.classList.toggle('active'));
   });
+  document.querySelectorAll('#scheduleMode button').forEach((button) => {
+    button.addEventListener('click', () => setScheduleMode(button.dataset.scheduleMode));
+  });
+  $('scheduleUseWindow').addEventListener('change', syncScheduleWindowField);
+  $('scheduleHistorySelectAll').addEventListener('click', () => {
+    const records = state.remoteHistory.records || [];
+    state.scheduleHistorySelected = new Set(records.slice(0, SCHEDULE_HISTORY_LIMIT).map((record) => record.id));
+    populateScheduleHistoryOptions();
+    if (records.length > SCHEDULE_HISTORY_LIMIT) {
+      toast(`历史记录较多，已先选择前 ${SCHEDULE_HISTORY_LIMIT} 条（上限）`, 'info', 3800);
+    }
+  });
+  $('scheduleHistoryClear').addEventListener('click', () => {
+    state.scheduleHistorySelected = new Set();
+    populateScheduleHistoryOptions();
+  });
+  $('refreshScheduleHistory').addEventListener('click', () => { void refreshScheduleHistory(); });
+  $('runScheduleNow').addEventListener('click', () => { void runScheduleNow(); });
   $('saveSchedule').addEventListener('click', () => { void saveSchedule(); });
   $('addAccountButton').addEventListener('click', () => { void addAccount(); });
   $('startBatchButton').addEventListener('click', () => { void startBatch(); });
+  $('stopBatchButton').addEventListener('click', () => { void stopBatch(); });
   $('accountSchool').addEventListener('focus', populateAccountSchools, { once: true });
+  $('faceUploadButton').addEventListener('click', () => {
+    if (!$('faceUploadButton').disabled) $('faceFiles').click();
+  });
+  $('faceFiles').addEventListener('change', (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (files.length) void uploadFaces(files);
+  });
+  $('faceGrid').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-face-action]');
+    if (!button || button.disabled) return;
+    const photoId = button.dataset.faceId;
+    if (button.dataset.faceAction === 'enroll') void enrollFace(photoId);
+    else if (button.dataset.faceAction === 'delete') void deleteFace(photoId);
+  });
+  $('faceOptimizeButton').addEventListener('click', () => { void optimizeStoredFaces(); });
+  $('faceRefreshStatus').addEventListener('click', () => { void refreshFaceStatus(false); });
+  $('faceAutoEnroll').addEventListener('change', (event) => {
+    void toggleFaceAutoEnroll(event.target.checked);
+  });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (state.noticeOpen) closeNotice();
@@ -3137,6 +4228,10 @@ async function init() {
   bindControls();
   bindSettings();
   bindNotice();
+  try {
+    state.showNetworkLogs = window.localStorage.getItem(LOG_NETWORK_STORAGE_KEY) === '1';
+  } catch (_error) { /* 本地存储不可用时保持默认，不展示网络原始报文。 */ }
+  applyLogNetworkPreference();
   openNotice();
   void loadSchoolCatalog();
   try {

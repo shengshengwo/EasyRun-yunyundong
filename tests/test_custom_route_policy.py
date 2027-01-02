@@ -1,4 +1,4 @@
-"""回归：自定义路线默认严格按手选点闭合；只有显式开启才补齐任务打卡点。"""
+"""回归：自定义路线默认就近吸附任务打卡点；用户仍可显式关闭为纯自定义。"""
 from __future__ import annotations
 
 import math
@@ -63,12 +63,18 @@ def distance_to_closed_polygon_m(point: tuple[float, float],
 
 
 class CustomRoutePolicyTests(unittest.TestCase):
-    def test_config_defaults_to_pure_and_round_trips(self) -> None:
+    def test_config_defaults_to_snap_and_explicit_opt_out_round_trips(self) -> None:
         default = AppConfig()
-        self.assertFalse(default.custom_route_include_checkpoints)
-        pure = default.with_waypoints(WAYPOINTS, source="local")
+        self.assertTrue(default.custom_route_include_checkpoints)
+        automatic = default.with_waypoints(WAYPOINTS, source="local")
+        self.assertTrue(automatic.custom_route_include_checkpoints)
+        self.assertTrue(automatic.public_dict()["customRouteIncludeCheckpoints"])
+
+        pure = default.with_waypoints(WAYPOINTS, source="local", include_checkpoints=False)
         self.assertFalse(pure.custom_route_include_checkpoints)
         self.assertFalse(pure.public_dict()["customRouteIncludeCheckpoints"])
+        self.assertTrue(pure.to_storage_dict()["custom_route_include_checkpoints"] is False)
+        self.assertFalse(AppConfig.from_mapping(pure.to_storage_dict()).custom_route_include_checkpoints)
 
         boosted = default.with_waypoints(WAYPOINTS, source="local", include_checkpoints=True)
         self.assertTrue(boosted.custom_route_include_checkpoints)
@@ -77,14 +83,14 @@ class CustomRoutePolicyTests(unittest.TestCase):
         loaded = AppConfig.from_mapping(boosted.to_storage_dict())
         self.assertEqual(loaded.custom_route_points, WAYPOINTS)
         self.assertTrue(loaded.custom_route_include_checkpoints)
-        # 老版本配置没有该字段：默认纯自定义。
+        # 老版本配置没有该字段：采用新的安全默认，开启自动吸附。
         legacy = boosted.to_storage_dict()
         legacy.pop("custom_route_include_checkpoints")
-        self.assertFalse(AppConfig.from_mapping(legacy).custom_route_include_checkpoints)
-        # “恢复默认路线”同时清空自定义点并关闭自动补齐。
+        self.assertTrue(AppConfig.from_mapping(legacy).custom_route_include_checkpoints)
+        # “恢复默认路线”清空自定义点，但保留新的默认开启策略供下次选点使用。
         restored = loaded.with_route_source("system")
         self.assertEqual(restored.custom_route_points, ())
-        self.assertFalse(restored.custom_route_include_checkpoints)
+        self.assertTrue(restored.custom_route_include_checkpoints)
 
     def test_config_rejects_non_bool_policy(self) -> None:
         with self.assertRaises(ConfigError):
@@ -180,8 +186,10 @@ class CustomRoutePolicyTests(unittest.TestCase):
             self.assertEqual(reloaded.route_source, "local")
             self.assertTrue(reloaded.custom_route_include_checkpoints)
             self.assertEqual(reloaded.custom_route_points, WAYPOINTS)
-            store.update_waypoints(WAYPOINTS, source="local")
+            store.update_waypoints(WAYPOINTS, source="local", include_checkpoints=False)
             self.assertFalse(ConfigStore(path).config.custom_route_include_checkpoints)
+            store.update_waypoints(WAYPOINTS, source="local")
+            self.assertTrue(ConfigStore(path).config.custom_route_include_checkpoints)
 
     def test_finish_payload_only_marks_enforced_task_points(self) -> None:
         import tempfile

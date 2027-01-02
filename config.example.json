@@ -24,8 +24,15 @@
   "schedule_time": "07:30",
   "schedule_days": "1,2,3,4,5,6,7",
   "schedule_skip_qualified": true,
+  "schedule_mode": "planned",
+  "schedule_window_end": "",
+  "schedule_history_id": "",
+  "schedule_history_title": "",
+  "schedule_history_owner": "",
+  "schedule_history_items": [],
+  "face_auto_enroll": true,
   "route_source": "system",
-  "custom_route_include_checkpoints": false,
+  "custom_route_include_checkpoints": true,
   "amap_key": "",
   "amap_secret": ""
 }
